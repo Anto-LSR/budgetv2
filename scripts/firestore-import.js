@@ -123,8 +123,10 @@ async function importData(file, dryRun) {
 
   const mysql = require('mysql2/promise');
   const conn = await mysql.createConnection({
-    host: process.env.DB_HOST || '127.0.0.1',
-    port: Number(process.env.DB_PORT || 3306),
+    // Socket Unix si DB_SOCKET est défini (évite l'échange RSA/TLS de caching_sha2_password), sinon TCP.
+    ...(process.env.DB_SOCKET
+      ? { socketPath: process.env.DB_SOCKET }
+      : { host: process.env.DB_HOST || '127.0.0.1', port: Number(process.env.DB_PORT || 3306) }),
     user: process.env.DB_USER,
     password: process.env.DB_PASSWORD,
     database: process.env.DB_NAME,
