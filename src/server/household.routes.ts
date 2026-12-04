@@ -27,7 +27,7 @@ async function requireHousehold(res: Response): Promise<string> {
 }
 
 // Une ligne d'une table du foyer, seulement si elle appartient au foyer de l'utilisateur.
-async function owned(table: 'shopping_lists' | 'home_tasks' | 'reminders', req: Request, res: Response) {
+async function owned(table: 'shopping_lists' | 'home_tasks' | 'reminders' | 'todos', req: Request, res: Response) {
   const [row] = await rows(`SELECT * FROM ${table} WHERE id = ? AND group_id = ?`, [param(req, 'id'), await requireHousehold(res)]);
   if (!row) throw new HttpError(404, 'Élément introuvable');
   return row;
@@ -147,6 +147,39 @@ householdRoutes.delete('/household/lists/:id/checked', async (req, res) => {
 
 householdRoutes.delete('/household/frequent/:name', async (req, res) => {
   await rows('DELETE FROM frequent_items WHERE group_id = ? AND name = ?', [await requireHousehold(res), param(req, 'name')]);
+  res.status(204).end();
+});
+
+// --- À faire ---
+
+householdRoutes.get('/household/todos', async (_req, res) => {
+  const todos = await rows('SELECT id, title, done FROM todos WHERE group_id = ? ORDER BY created_at DESC', [await requireHousehold(res)]);
+  res.json(todos.map(t => ({ ...t, done: !!t.done })));
+});
+
+householdRoutes.post('/household/todos', async (req, res) => {
+  const id = randomUUID();
+  await rows('INSERT INTO todos (id, group_id, title, created_at) VALUES (?, ?, ?, ?)', [
+    id, await requireHousehold(res), name(req.body?.title, 'title', 200), new Date(),
+  ]);
+  res.status(201).json({ id });
+});
+
+householdRoutes.patch('/household/todos/:id', async (req, res) => {
+  const todo = await owned('todos', req, res);
+  await rows('UPDATE todos SET done = ? WHERE id = ?', [req.body?.done === true, todo.id]);
+  res.status(204).end();
+});
+
+// Avant la route « :id », sinon « done » serait pris pour un identifiant.
+householdRoutes.delete('/household/todos/done', async (_req, res) => {
+  await rows('DELETE FROM todos WHERE group_id = ? AND done', [await requireHousehold(res)]);
+  res.status(204).end();
+});
+
+householdRoutes.delete('/household/todos/:id', async (req, res) => {
+  const todo = await owned('todos', req, res);
+  await rows('DELETE FROM todos WHERE id = ?', [todo.id]);
   res.status(204).end();
 });
 

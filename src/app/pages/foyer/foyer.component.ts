@@ -15,14 +15,15 @@ import { ToastService } from '../../ui/toast.service';
 import { RemindersComponent } from './reminders.component';
 import { ShoppingComponent } from './shopping.component';
 import { TasksComponent } from './tasks.component';
+import { TodosComponent } from './todos.component';
 
-type Section = 'courses' | 'fait' | 'rappels' | 'entretien';
+type Section = 'courses' | 'afaire' | 'fait' | 'rappels' | 'entretien';
 
 @Component({
   selector: 'app-foyer',
   standalone: true,
   imports: [CommonModule, RouterLink, LucideAngularModule, LoaderComponent, PageHeaderComponent, SheetComponent,
-    ShoppingComponent, TasksComponent, RemindersComponent],
+    ShoppingComponent, TodosComponent, TasksComponent, RemindersComponent],
   template: `
     @if (state(); as state) {
       @if (state.household; as household) {
@@ -34,11 +35,12 @@ type Section = 'courses' | 'fait' | 'rappels' | 'entretien';
         <main class="page pt-2">
           <div class="segmented mb-4">
             @for (s of sections; track s.id) {
-              <button class="segment" [class.segment-on]="section === s.id" (click)="show(s.id)">{{ s.label }}</button>
+              <button class="segment !px-1 !text-[13px]" [class.segment-on]="section === s.id" (click)="show(s.id)">{{ s.label }}</button>
             }
           </div>
           @switch (section) {
             @case ('courses') { <app-shopping [household]="household"></app-shopping> }
+            @case ('afaire') { <app-todos></app-todos> }
             @case ('fait') { <app-tasks kind="routine"></app-tasks> }
             @case ('rappels') { <app-reminders></app-reminders> }
             @case ('entretien') { <app-tasks kind="maintenance"></app-tasks> }
@@ -106,6 +108,7 @@ export class FoyerComponent {
   readonly BellIcon = BellRing;
   readonly sections: { id: Section; label: string }[] = [
     { id: 'courses', label: 'Courses' },
+    { id: 'afaire', label: 'À faire' },
     { id: 'fait', label: 'Fait le…' },
     { id: 'rappels', label: 'Rappels' },
     { id: 'entretien', label: 'Entretien' },

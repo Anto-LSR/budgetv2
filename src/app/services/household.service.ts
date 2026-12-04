@@ -3,6 +3,7 @@ import { Observable } from 'rxjs';
 import { ApiService } from './api.service';
 
 export type Household = { id: string; name: string };
+export type Todo = { id: string; title: string; done: boolean };
 export type ShoppingItem = { id: string; name: string; checked: boolean };
 export type ShoppingList = { id: string; name: string; items: ShoppingItem[] };
 export type Shopping = { lists: ShoppingList[]; frequent: string[] };
@@ -55,6 +56,22 @@ export class HouseholdService {
   }
   forgetFrequent(name: string) {
     return this.api.send('DELETE', `${this.url}/frequent/${encodeURIComponent(name)}`);
+  }
+
+  todos() {
+    return this.api.watch<Todo[] | null>(`${this.url}/todos`, null);
+  }
+  addTodo(title: string) {
+    return this.api.send('POST', `${this.url}/todos`, { title });
+  }
+  checkTodo(id: string, done: boolean) {
+    return this.api.send('PATCH', `${this.url}/todos/${id}`, { done });
+  }
+  deleteTodo(id: string) {
+    return this.api.send('DELETE', `${this.url}/todos/${id}`);
+  }
+  clearTodos() {
+    return this.api.send('DELETE', `${this.url}/todos/done`);
   }
 
   tasks() {
