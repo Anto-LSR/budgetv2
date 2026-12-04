@@ -9,6 +9,13 @@ export class ApiService {
   private isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
   private changes$ = new Subject<void>();
 
+  constructor() {
+    // Au retour dans l'app (iPhone), on recharge ce que les autres ont changé.
+    if (this.isBrowser) {
+      document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && this.changes$.next());
+    }
+  }
+
   // Se recharge après chaque écriture faite depuis cet onglet (remplace le temps réel de Firestore).
   watch<T>(url: string, fallback: T): Observable<T> {
     if (!this.isBrowser) return of(fallback);

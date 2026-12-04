@@ -48,6 +48,8 @@ Thumbs.db
 src/environments/environment.ts
 src/environments/environment.prod.ts
 
+/.test-harness
+
 # Export Firestore (données personnelles) et clés
 firestore-export*.json
 *serviceAccount*.json

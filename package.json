@@ -9,7 +9,6 @@
     "build": "npm run config && ng build",
     "build:api": "esbuild src/server/main.ts --bundle --platform=node --format=esm --packages=external --outfile=dist/api/server.mjs",
     "start:api": "npm run build:api && node dist/api/server.mjs",
-    "build:css": "tailwindcss -i src/styles.css -o src/assets/tailwind.css",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
     "serve:ssr:budget-app": "node dist/budget-app/server/server.mjs"

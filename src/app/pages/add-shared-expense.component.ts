@@ -1,7 +1,7 @@
 import { Component, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { LucideAngularModule, ChevronLeft, Save, Check, HandCoins } from 'lucide-angular';
-import { ActivatedRoute, Router, RouterModule } from '@angular/router';
+import { LucideAngularModule, Check } from 'lucide-angular';
+import { ActivatedRoute, Router } from '@angular/router';
 import { SharedBudgetService } from '../services/shared-budget.service';
 import { AuthService } from '../services/auth.service';
 import { BudgetService } from '../services/budget.service';
@@ -9,200 +9,93 @@ import { Observable, switchMap, of, combineLatest, map, take } from 'rxjs';
 import { SharedGroup, SharedExpense, UserProfile, Category } from '../models/budget.models';
 import { FormsModule } from '@angular/forms';
 import { LoaderComponent } from '../components/loader.component';
+import { CategoryPickerComponent } from '../ui/category-picker.component';
+import { PageHeaderComponent } from '../ui/page-header.component';
 
 @Component({
   selector: 'app-add-shared-expense',
   standalone: true,
-  imports: [CommonModule, LucideAngularModule, RouterModule, FormsModule, LoaderComponent],
+  imports: [CommonModule, LucideAngularModule, FormsModule, LoaderComponent, CategoryPickerComponent, PageHeaderComponent],
   template: `
-    <div class="min-h-screen bg-slate-50 pb-24" *ngIf="data$ | async as data; else loading">
-      <!-- Header -->
-      <header class="bg-white px-6 pt-12 pb-6 rounded-b-[40px] shadow-sm mb-6">
-        <div class="flex items-center gap-4">
-          <button [routerLink]="['/shared-expenses', data.group.id]" class="p-2 -ml-2 text-slate-400">
-            <lucide-icon [name]="ChevronLeftIcon" class="w-6 h-6"></lucide-icon>
-          </button>
-          <h1 class="text-2xl font-bold text-slate-900">{{ isEditMode ? 'Modifier la dépense' : 'Ajouter une dépense' }}</h1>
-        </div>
-      </header>
+    @if (data$ | async; as data) {
+      <app-page-header [title]="isEditMode ? 'Modifier' : 'Ajouter'" [back]="['/shared-expenses', data.group.id]" [subtitle]="data.group.name"></app-page-header>
+      <main class="page space-y-4 !pb-10 pt-3">
+        @if (!isEditMode) {
+          <div class="segmented">
+            <button class="segment" [class.segment-on]="expense.type !== 'repayment'" (click)="expense.type = 'expense'">Dépense</button>
+            <button class="segment" [class.segment-on]="expense.type === 'repayment'"
+                    (click)="expense.type = 'repayment'; expense.title = 'Remboursement'; expense.splitBetween = []">Remboursement</button>
+          </div>
+        }
 
-      <div class="px-6 space-y-6">
-        <!-- Type Selector -->
-        <div *ngIf="!isEditMode" class="flex gap-2 p-1 bg-white rounded-2xl border border-slate-100 shadow-sm">
-          <button
-            (click)="expense.type = 'expense'"
-            [class]="expense.type !== 'repayment' ? 'bg-slate-900 text-white' : 'text-slate-500'"
-            class="flex-1 py-3 rounded-xl text-xs font-bold transition-all"
-          >
-            Dépense
-          </button>
-          <button
-            (click)="expense.type = 'repayment'; expense.title = 'Remboursement'"
-            [class]="expense.type === 'repayment' ? 'bg-emerald-600 text-white' : 'text-slate-500'"
-            class="flex-1 py-3 rounded-xl text-xs font-bold transition-all"
-          >
-            Remboursement
-          </button>
+        <div class="card space-y-4">
+          @if (expense.type !== 'repayment') {
+            <label class="block"><span class="label">Titre</span>
+              <input class="field" [(ngModel)]="expense.title" placeholder="Courses, restaurant..." autocapitalize="sentences">
+            </label>
+          }
+          <label class="block"><span class="label">Montant (€)</span>
+            <input class="field !text-3xl font-bold" type="number" inputmode="decimal" step="0.01" [(ngModel)]="expense.amount" placeholder="0">
+          </label>
         </div>
 
-        <!-- Title & Amount -->
-        <div class="bg-white rounded-[32px] p-8 border border-slate-100 shadow-sm space-y-6">
-          <div *ngIf="expense.type !== 'repayment'">
-            <label class="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2 block px-1">Titre</label>
-            <input
-              [(ngModel)]="expense.title"
-              type="text"
-              placeholder="Courses, Restaurant..."
-              class="w-full bg-slate-50 border-none rounded-2xl px-6 py-4 text-slate-900 font-medium focus:ring-2 focus:ring-indigo-500/20 transition-all outline-none"
-            >
-          </div>
-
-          <div>
-            <label class="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2 block px-1">Montant (€)</label>
-            <input
-              [(ngModel)]="expense.amount"
-              type="number"
-              placeholder="0.00"
-              class="w-full bg-slate-50 border-none rounded-2xl px-6 py-4 text-slate-900 text-3xl font-black focus:ring-2 focus:ring-indigo-500/20 transition-all outline-none"
-            >
-          </div>
-        </div>
-
-        <!-- Repayment logic: From -> To -->
-        <div *ngIf="expense.type === 'repayment'" class="space-y-6">
-          <div>
-            <label class="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-3 block px-1">De (celui qui a payé)</label>
-            <div class="flex flex-wrap gap-2">
-              <button
-                *ngFor="let memberId of data.group.members"
-                (click)="expense.paidBy = memberId"
-                [class]="expense.paidBy === memberId ? 'bg-emerald-600 text-white shadow-lg shadow-emerald-100' : 'bg-white text-slate-600 border border-slate-100'"
-                class="px-4 py-2.5 rounded-xl text-sm font-bold transition-all active:scale-95"
-              >
-                {{ data.memberNames[memberId] }}
-              </button>
-            </div>
-          </div>
-
-          <div>
-            <label class="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-3 block px-1">À (celui qui reçoit)</label>
-            <div class="flex flex-wrap gap-2">
-              <button
-                *ngFor="let memberId of data.group.members"
-                (click)="expense.splitBetween = [memberId]"
-                [class]="expense.splitBetween[0] === memberId ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-100' : 'bg-white text-slate-600 border border-slate-100'"
-                class="px-4 py-2.5 rounded-xl text-sm font-bold transition-all active:scale-95"
-              >
-                {{ data.memberNames[memberId] }}
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <!-- Paid By (Expense mode) -->
-        <div *ngIf="expense.type !== 'repayment'">
-          <label class="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-3 block px-1">Payé par</label>
+        <div>
+          <span class="label">{{ expense.type === 'repayment' ? 'De (qui a remboursé)' : 'Payé par' }}</span>
           <div class="flex flex-wrap gap-2">
-            <button
-              *ngFor="let memberId of data.group.members"
-              (click)="expense.paidBy = memberId"
-              [class]="expense.paidBy === memberId ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-100' : 'bg-white text-slate-600 border border-slate-100'"
-              class="px-4 py-2.5 rounded-xl text-sm font-bold transition-all active:scale-95"
-            >
-              {{ data.memberNames[memberId] }}
-            </button>
+            @for (memberId of data.group.members; track memberId) {
+              <button class="chip" [class.chip-on]="expense.paidBy === memberId" (click)="expense.paidBy = memberId">{{ data.memberNames[memberId] }}</button>
+            }
           </div>
         </div>
 
-        <!-- Shared With (Expense mode) -->
-        <div *ngIf="expense.type !== 'repayment'">
-          <div class="flex justify-between items-center mb-3 px-1">
-            <label class="text-[10px] font-bold text-slate-400 uppercase tracking-widest block">Partagé avec</label>
-            <button (click)="toggleAll(data.group.members)" class="text-[10px] font-bold text-indigo-600 uppercase tracking-widest">
-              {{ expense.splitBetween.length === data.group.members.length ? 'Tout décocher' : 'Tout cocher' }}
-            </button>
-          </div>
-          <div class="bg-white rounded-[32px] border border-slate-100 shadow-sm overflow-hidden">
-            <div
-              *ngFor="let memberId of data.group.members"
-              (click)="toggleMember(memberId)"
-              class="flex items-center justify-between p-4 border-b border-slate-50 last:border-none active:bg-slate-50 transition-colors"
-            >
-              <div class="flex items-center gap-3">
-                <div class="w-8 h-8 bg-slate-100 rounded-full flex items-center justify-center text-slate-500 font-bold text-xs">
-                  {{ (data.memberNames[memberId] || '?')[0].toUpperCase() }}
-                </div>
-                <span class="font-bold text-slate-700">{{ data.memberNames[memberId] }}</span>
-              </div>
-              <div
-                [class]="expense.splitBetween.includes(memberId) ? 'bg-indigo-600 border-indigo-600' : 'bg-white border-slate-200'"
-                class="w-6 h-6 rounded-lg border-2 flex items-center justify-center transition-all"
-              >
-                <lucide-icon *ngIf="expense.splitBetween.includes(memberId)" [name]="CheckIcon" class="w-4 h-4 text-white"></lucide-icon>
-              </div>
+        @if (expense.type === 'repayment') {
+          <div>
+            <span class="label">À (qui reçoit)</span>
+            <div class="flex flex-wrap gap-2">
+              @for (memberId of data.group.members; track memberId) {
+                <button class="chip" [class.chip-on]="expense.splitBetween[0] === memberId" (click)="expense.splitBetween = [memberId]">{{ data.memberNames[memberId] }}</button>
+              }
             </div>
           </div>
-        </div>
-
-        <!-- Personal Expense Option -->
-        <div *ngIf="!isEditMode && data.currentUser && expense.paidBy === data.currentUser.uid" class="space-y-4">
-          <div
-            (click)="expense.addToPersonalExpenses = !expense.addToPersonalExpenses"
-            class="bg-white rounded-[32px] p-6 border border-slate-100 shadow-sm flex items-center justify-between active:bg-slate-50 transition-colors"
-          >
-            <div class="flex items-center gap-4">
-              <div class="w-12 h-12 bg-indigo-50 rounded-2xl flex items-center justify-center text-indigo-600">
-                <lucide-icon [name]="CheckIcon" class="w-6 h-6"></lucide-icon>
-              </div>
-              <div>
-                <h3 class="font-bold text-slate-900">Ajouter à mes frais</h3>
-                <p class="text-xs text-slate-400">Inclure dans mon budget du mois</p>
-              </div>
-            </div>
-            <div
-              [class]="expense.addToPersonalExpenses ? 'bg-indigo-600 border-indigo-600' : 'bg-white border-slate-200'"
-              class="w-6 h-6 rounded-lg border-2 flex items-center justify-center transition-all"
-            >
-              <lucide-icon *ngIf="expense.addToPersonalExpenses" [name]="CheckIcon" class="w-4 h-4 text-white"></lucide-icon>
-            </div>
-          </div>
-
-          <!-- Category Selection (only if addToPersonalExpenses is true) -->
-          <div *ngIf="expense.addToPersonalExpenses" class="bg-white rounded-[32px] p-6 border border-slate-100 shadow-sm animate-in slide-in-from-bottom-2">
-            <label class="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-4 block px-1">Choisir une catégorie</label>
-            <div class="grid grid-cols-4 gap-4">
-              <button
-                *ngFor="let cat of data.categories"
-                (click)="expense.personalCategoryId = cat.id"
-                [class]="expense.personalCategoryId === cat.id ? 'bg-indigo-600 text-white' : 'bg-slate-50 text-slate-600'"
-                class="flex flex-col items-center gap-2 p-3 rounded-2xl transition-all active:scale-95"
-              >
-                <div
-                  class="w-10 h-10 rounded-xl flex items-center justify-center text-lg shadow-sm"
-                  [style.backgroundColor]="expense.personalCategoryId === cat.id ? 'rgba(255,255,255,0.2)' : cat.color"
-                >
-                  <span *ngIf="!expense.personalCategoryId || expense.personalCategoryId !== cat.id" class="text-white">{{ cat.name.substring(0, 1) }}</span>
-                  <lucide-icon *ngIf="expense.personalCategoryId === cat.id" [name]="CheckIcon" class="w-5 h-5 text-white"></lucide-icon>
-                </div>
-                <span class="text-[10px] font-bold truncate w-full text-center">{{ cat.name }}</span>
+        } @else {
+          <div>
+            <div class="flex items-center justify-between">
+              <span class="label">Partagé avec</span>
+              <button class="min-h-11 px-2 text-sm font-semibold text-indigo-600" (click)="toggleAll(data.group.members)">
+                {{ expense.splitBetween.length === data.group.members.length ? 'Tout décocher' : 'Tout cocher' }}
               </button>
             </div>
+            <div class="list">
+              @for (memberId of data.group.members; track memberId) {
+                <button class="row" (click)="toggleMember(memberId)" role="checkbox" [attr.aria-checked]="expense.splitBetween.includes(memberId)">
+                  <span class="min-w-0 flex-1 truncate font-medium">{{ data.memberNames[memberId] }}</span>
+                  <span class="flex size-6 items-center justify-center rounded-full border-2"
+                        [class]="expense.splitBetween.includes(memberId) ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-300'">
+                    @if (expense.splitBetween.includes(memberId)) { <lucide-icon [name]="CheckIcon" class="size-4"></lucide-icon> }
+                  </span>
+                </button>
+              }
+            </div>
           </div>
-        </div>
+        }
 
-        <button
-          (click)="saveExpense(data.group.id!)"
-          [disabled]="!isFormValid()"
-          class="w-full bg-slate-900 text-white font-bold py-4 rounded-2xl shadow-xl active:scale-95 transition-all disabled:opacity-50 mt-4"
-        >
-          {{ isEditMode ? 'Modifier la dépense' : 'Enregistrer la dépense' }}
-        </button>
-      </div>
-    </div>
+        @if (!isEditMode && data.currentUser && expense.paidBy === data.currentUser.uid && expense.type !== 'repayment') {
+          <label class="card flex min-h-16 items-center justify-between">
+            <span><b>Ajouter à mes frais</b><span class="block text-xs text-slate-500">Compté dans mon budget du mois</span></span>
+            <input type="checkbox" class="size-6 accent-indigo-600" [(ngModel)]="expense.addToPersonalExpenses">
+          </label>
+          @if (expense.addToPersonalExpenses) {
+            <div class="card">
+              <app-category-picker [categories]="data.categories" [(value)]="expense.personalCategoryId"></app-category-picker>
+            </div>
+          }
+        }
 
-    <ng-template #loading>
-      <app-loader [fullScreen]="true" message="Préparation du formulaire..."></app-loader>
-    </ng-template>
+        <button class="btn btn-primary" [disabled]="!isFormValid()" (click)="saveExpense(data.group.id!)">Enregistrer</button>
+      </main>
+    } @else {
+      <app-loader [fullScreen]="true"></app-loader>
+    }
   `
 })
 export class AddSharedExpenseComponent {
@@ -233,9 +126,7 @@ export class AddSharedExpenseComponent {
     type: 'expense'
   };
 
-  readonly ChevronLeftIcon = ChevronLeft;
   readonly CheckIcon = Check;
-  readonly HandCoinsIcon = HandCoins;
 
   constructor() {
     this.data$ = this.route.params.pipe(
@@ -245,7 +136,7 @@ export class AddSharedExpenseComponent {
         this.isEditMode = !!this.expenseId;
 
         return combineLatest({
-          group: this.sharedService.getGroup(groupId),
+          group: this.sharedService.getGroup(groupId).pipe(take(1)),
           existingExpense: this.isEditMode ? this.sharedService.getSharedExpense(this.expenseId!).pipe(take(1)) : of(null)
         });
       }),

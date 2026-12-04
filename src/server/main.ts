@@ -2,6 +2,10 @@
 import 'dotenv/config';
 import express from 'express';
 import { api } from './api';
+import { startScheduler } from './scheduler';
+
+// Les rappels répétés et les heures calmes suivent l'heure française.
+process.env['TZ'] ||= 'Europe/Paris';
 
 const app = express();
 app.disable('x-powered-by');
@@ -14,4 +18,5 @@ const host = process.env['HOST'] || '127.0.0.1';
 app.listen(port, host, (error?: Error) => {
   if (error) throw error;
   console.log(`API sur http://${host}:${port}`);
+  startScheduler();
 });
