@@ -81,7 +81,7 @@ householdRoutes.get('/household/shopping', async (_req, res) => {
     [lists.map(l => l.id)],
   );
   const frequent = await rows<{ name: string }>(
-    'SELECT name FROM frequent_items WHERE group_id = ? ORDER BY uses DESC, last_used_at DESC LIMIT 30',
+    'SELECT name FROM frequent_items WHERE group_id = ? ORDER BY uses DESC, last_used_at DESC LIMIT 500',
     [groupId],
   );
   res.json({

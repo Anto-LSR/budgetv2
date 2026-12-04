@@ -15,6 +15,7 @@ import { CategoryPickerComponent } from '../../ui/category-picker.component';
 import { SheetComponent } from '../../ui/sheet.component';
 import { ToastService } from '../../ui/toast.service';
 import { ping } from './ping';
+import { plain, suggest } from './suggest';
 
 @Component({
   selector: 'app-shopping',
@@ -39,6 +40,25 @@ import { ping } from './ping';
             <lucide-icon [name]="PlusIcon" class="size-6"></lucide-icon>
           </button>
         </form>
+
+        @if (matches(data.frequent, list); as matches) {
+          @if (matches.length) {
+            <div class="list mb-2" aria-label="Propositions">
+              @for (name of matches; track name) {
+                <!-- pointerdown bloqué : le champ garde le focus et le clavier reste ouvert. -->
+                <button type="button" class="row !min-h-12 !py-2" (pointerdown)="$event.preventDefault()"
+                        (mousedown)="$event.preventDefault()" (click)="pick(list, name)">
+                  <lucide-icon [name]="isListed(list, name) ? CheckIcon : PlusIcon" class="size-5 shrink-0"
+                               [class]="isListed(list, name) ? 'text-slate-400' : 'text-indigo-600'"></lucide-icon>
+                  <span class="min-w-0 flex-1 break-words font-medium">{{ name }}</span>
+                  @if (isListed(list, name)) {
+                    <span class="shrink-0 text-xs text-slate-400">déjà dans la liste</span>
+                  }
+                </button>
+              }
+            </div>
+          }
+        }
 
         @if (suggestions(data.frequent, list); as suggestions) {
           @if (suggestions.length) {
@@ -184,6 +204,18 @@ export class ShoppingComponent {
   suggestions(frequent: string[], list: ShoppingList) {
     const present = new Set(this.todo(list).map(i => i.name.toLowerCase()));
     return frequent.filter(name => !present.has(name.toLowerCase())).slice(0, 12);
+  }
+
+  // Les articles déjà à acheter passent en dernier.
+  matches(frequent: string[], list: ShoppingList) {
+    return suggest(frequent, this.draft).sort((a, b) => Number(this.isListed(list, a)) - Number(this.isListed(list, b)));
+  }
+  isListed(list: ShoppingList, name: string) {
+    return this.todo(list).some(item => plain(item.name) === plain(name));
+  }
+  pick(list: ShoppingList, name: string) {
+    this.draft = '';
+    if (!this.isListed(list, name)) this.add(list, name);
   }
 
   async add(list: ShoppingList, name: string) {
