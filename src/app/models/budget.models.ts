@@ -17,7 +17,7 @@ export interface Expense {
   id?: string;
   amount: number;
   description: string;
-  date: any; // Timestamp Firebase
+  date: any;
   categoryId: string;
   userId: string;
   isFixedCharge?: boolean;

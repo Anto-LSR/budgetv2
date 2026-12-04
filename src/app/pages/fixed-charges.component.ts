@@ -111,7 +111,7 @@ import { Category, FixedCharge, UserProfile } from '../models/budget.models';
           </div>
         </div>
         <div class="space-y-4">
-          <div *ngFor="let charge of charges$ | async" class="bg-white p-4 rounded-2xl shadow-sm border border-slate-50 group">
+          <div *ngFor="let charge of charges$ | async" class="bg-white p-5 rounded-2xl shadow-sm border border-slate-50 group">
             <div *ngIf="editingId !== charge.id" class="flex items-center gap-4">
               <div class="w-10 h-10 rounded-xl flex items-center justify-center text-white font-bold shrink-0" [style.backgroundColor]="getCategoryColor(charge.categoryId)">
                 {{ getCategoryName(charge.categoryId).substring(0,1) }}
@@ -122,7 +122,7 @@ import { Category, FixedCharge, UserProfile } from '../models/budget.models';
               </div>
               <div class="text-right flex items-center gap-3 shrink-0">
                 <span class="font-bold text-slate-900 whitespace-nowrap">{{ charge.amount | number:'1.2-2' }} €</span>
-                <div class="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                <div class="flex items-center gap-1">
                   <button (click)="startEdit(charge)" class="p-2 text-indigo-600 hover:bg-indigo-50 rounded-lg">
                     <lucide-icon [name]="Edit2Icon" class="w-4 h-4"></lucide-icon>
                   </button>

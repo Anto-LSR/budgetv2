@@ -63,73 +63,73 @@ import { LoaderComponent } from '../components/loader.component';
         <section>
           <h2 class="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-4 px-1">Équilibre</h2>
 
-          <div class="bg-white rounded-[32px] border border-slate-100 shadow-sm p-6 space-y-6">
-            <div class="space-y-4 pb-6 border-b border-slate-50">
-              <div *ngFor="let memberId of data.group.members" class="flex items-center justify-between group/member py-1">
+          <div class="bg-white rounded-3xl border border-slate-100 shadow-sm p-4 space-y-4">
+            <div class="space-y-3 pb-4 border-b border-slate-50">
+              <div *ngFor="let memberId of data.group.members" class="flex items-center justify-between group/member">
                 <div class="flex items-center gap-3">
                   <div class="relative">
-                    <div class="w-10 h-10 rounded-full flex items-center justify-center font-bold"
+                    <div class="w-8 h-8 rounded-full flex items-center justify-center font-bold"
                          [class.bg-amber-100]="memberId === data.group.createdBy"
                          [class.text-amber-600]="memberId === data.group.createdBy"
                          [class.bg-slate-100]="memberId !== data.group.createdBy"
                          [class.text-slate-500]="memberId !== data.group.createdBy">
                       <ng-container *ngIf="memberId === data.group.createdBy; else initialTemplate">
-                        <lucide-icon [name]="CrownIcon" class="w-5 h-5"></lucide-icon>
+                        <lucide-icon [name]="CrownIcon" class="w-4 h-4"></lucide-icon>
                       </ng-container>
                       <ng-template #initialTemplate>
-                        {{ (data.memberNames[memberId] || '?')[0].toUpperCase() }}
+                        <span class="text-xs">{{ (data.memberNames[memberId] || '?')[0].toUpperCase() }}</span>
                       </ng-template>
                     </div>
                   </div>
                   <div class="flex flex-col">
-                    <span class="font-bold text-slate-700">{{ data.memberNames[memberId] || 'Utilisateur' }}</span>
+                    <span class="font-bold text-slate-700 text-sm">{{ data.memberNames[memberId] || 'Utilisateur' }}</span>
                   </div>
                 </div>
-                <div class="flex items-center gap-3">
-                  <div [class]="data.balances[memberId] >= -0.01 ? 'text-emerald-600' : 'text-red-500'" class="font-black text-right flex flex-col justify-center min-w-[80px]">
-                    <div class="text-[9px] uppercase opacity-50 font-bold leading-tight">
+                <div class="flex items-center gap-2">
+                  <div [class]="data.balances[memberId] >= -0.01 ? 'text-emerald-600' : 'text-red-500'" class="font-black text-right flex flex-col justify-center min-w-[70px]">
+                    <div class="text-[8px] uppercase opacity-50 font-bold leading-tight">
                       {{ data.balances[memberId] >= -0.01 ? 'à recevoir' : 'à payer' }}
                     </div>
-                    <div class="leading-tight">
+                    <div class="leading-tight text-sm">
                       {{ data.balances[memberId] > 0.01 ? '+' : '' }}{{ data.balances[memberId] | number:'1.2-2' }} €
                     </div>
                   </div>
                   <button
                     *ngIf="data.group.createdBy === userId && memberId !== userId"
                     (click)="removeMember(data.group.id!, memberId)"
-                    class="p-2 text-red-500 bg-red-50 rounded-xl transition-all"
+                    class="p-1.5 text-red-500 bg-red-50 rounded-lg transition-all"
                     title="Supprimer du groupe"
                   >
-                    <lucide-icon [name]="XIcon" class="w-4 h-4"></lucide-icon>
+                    <lucide-icon [name]="XIcon" class="w-3.5 h-3.5"></lucide-icon>
                   </button>
                 </div>
               </div>
             </div>
 
             <!-- Settlements (Who owes what) -->
-            <div class="space-y-4">
-              <h3 class="text-[10px] font-bold text-indigo-400 uppercase tracking-widest px-1">Remboursements à faire</h3>
+            <div class="space-y-3">
+              <h3 class="text-[9px] font-bold text-indigo-400 uppercase tracking-widest px-1">Remboursements à faire</h3>
 
               <div *ngIf="data.settlements.length === 0" class="text-center py-4 text-slate-400 text-sm italic">
                 Tout est équilibré ! ✨
               </div>
 
-              <div *ngFor="let settlement of data.settlements" class="bg-slate-50 rounded-2xl p-4 flex flex-col gap-3">
+              <div *ngFor="let settlement of data.settlements" class="bg-slate-50 rounded-xl p-3 flex flex-col gap-2">
                 <div class="flex items-center justify-between">
                   <div class="flex items-center gap-2 flex-1">
-                    <span class="font-bold text-slate-900 text-sm">{{ data.memberNames[settlement.from] }}</span>
+                    <span class="font-bold text-slate-900 text-xs">{{ data.memberNames[settlement.from] }}</span>
                     <div class="flex-1 border-t border-dashed border-slate-300 mx-2 mt-1"></div>
-                    <span class="font-bold text-slate-900 text-sm">{{ data.memberNames[settlement.to] }}</span>
+                    <span class="font-bold text-slate-900 text-xs">{{ data.memberNames[settlement.to] }}</span>
                   </div>
-                  <div class="ml-4 bg-white px-3 py-1.5 rounded-xl shadow-sm border border-slate-100">
-                    <span class="font-black text-indigo-600 text-sm">{{ settlement.amount | number:'1.2-2' }} €</span>
+                  <div class="ml-2 bg-white px-2 py-1 rounded-lg shadow-sm border border-slate-100">
+                    <span class="font-black text-indigo-600 text-xs">{{ settlement.amount | number:'1.2-2' }} €</span>
                   </div>
                 </div>
                 <button
                   (click)="validateRepayment(data.group.id!, settlement)"
-                  class="w-full py-2.5 bg-indigo-600 text-white rounded-xl text-xs font-bold active:scale-[0.98] transition-all flex items-center justify-center gap-2"
+                  class="w-full py-2 bg-indigo-600 text-white rounded-lg text-[10px] font-bold active:scale-[0.98] transition-all flex items-center justify-center gap-2"
                 >
-                  <lucide-icon [name]="CheckIcon" class="w-3.5 h-3.5"></lucide-icon>
+                  <lucide-icon [name]="CheckIcon" class="w-3 h-3"></lucide-icon>
                   Marquer comme remboursé
                 </button>
               </div>
@@ -144,26 +144,26 @@ import { LoaderComponent } from '../components/loader.component';
             <span class="text-[10px] font-bold text-slate-400">{{ data.expenses.length }} total</span>
           </div>
 
-          <div class="space-y-3">
+          <div class="space-y-2">
             <div *ngFor="let expense of data.expenses; let odd = odd"
                  [routerLink]="expense.type === 'repayment' ? null : ['/shared-expenses', data.group.id, 'edit', expense.id]"
                  [class.cursor-default]="expense.type === 'repayment'"
                  [class.bg-white]="!odd"
                  [class.bg-striped]="odd"
-                 class="p-6 rounded-[32px] border border-slate-100 shadow-sm flex items-center justify-between group active:scale-[0.98] transition-all cursor-pointer">
-              <div class="flex-1 min-w-0 flex items-center gap-4">
+                 class="p-4 rounded-2xl border border-slate-100 shadow-sm flex items-center justify-between group active:scale-[0.98] transition-all cursor-pointer">
+              <div class="flex-1 min-w-0 flex items-center gap-3">
                 <div [class]="expense.type === 'repayment' ? 'bg-emerald-50 text-emerald-600' : ''"
                      [style.backgroundColor]="expense.type !== 'repayment' ? userColors[expense.paidBy] : null"
                      [style.color]="expense.type !== 'repayment' ? 'white' : null"
-                     class="w-12 h-12 rounded-2xl flex items-center justify-center flex-none">
-                  <lucide-icon *ngIf="expense.type === 'repayment'" [name]="HandCoinsIcon" class="w-6 h-6"></lucide-icon>
-                  <span *ngIf="expense.type !== 'repayment'" class="font-bold text-sm">{{ (data.memberNames[expense.paidBy] || '?')[0].toUpperCase() }}</span>
+                     class="w-10 h-10 rounded-xl flex items-center justify-center flex-none">
+                  <lucide-icon *ngIf="expense.type === 'repayment'" [name]="HandCoinsIcon" class="w-5 h-5"></lucide-icon>
+                  <span *ngIf="expense.type !== 'repayment'" class="font-bold text-xs">{{ (data.memberNames[expense.paidBy] || '?')[0].toUpperCase() }}</span>
                 </div>
                 <div class="min-w-0">
-                  <h3 class="font-bold text-slate-900 leading-tight truncate">
+                  <h3 class="font-bold text-slate-900 text-sm leading-tight truncate">
                     {{ expense.type === 'repayment' ? 'Remboursement' : expense.title }}
                   </h3>
-                  <p class="text-[10px] text-slate-500 mt-0.5 truncate">
+                  <p class="text-[9px] text-slate-500 mt-0.5 truncate uppercase font-medium tracking-wider">
                     <ng-container *ngIf="expense.type === 'repayment'">
                       De <span class="font-bold">{{ data.memberNames[expense.paidBy] || '?' }}</span>
                       à <span class="font-bold">{{ data.memberNames[expense.splitBetween[0]] || '?' }}</span>
@@ -171,18 +171,18 @@ import { LoaderComponent } from '../components/loader.component';
                     <ng-container *ngIf="expense.type !== 'repayment'">
                       Payé par <span class="font-bold">{{ data.memberNames[expense.paidBy] || '?' }}</span>
                     </ng-container>
-                    • {{ expense.date.toDate() | date:'dd MMM' }}
+                    • {{ expense.date | date:'dd MMM' }}
                   </p>
                 </div>
               </div>
-              <div class="flex items-center gap-3 flex-none ml-2">
-                <span class="font-black text-slate-900 whitespace-nowrap">{{ expense.amount | number:'1.2-2' }} €</span>
+              <div class="flex flex-col items-end justify-center gap-1 flex-none ml-2">
+                <span class="font-black text-slate-900 text-sm whitespace-nowrap">{{ expense.amount | number:'1.2-2' }} €</span>
                 <button
                   (click)="$event.stopPropagation(); deleteExpense(expense.id!)"
-                  class="w-8 h-8 rounded-lg flex items-center justify-center text-red-500 bg-red-50 active:scale-90 transition-all border border-red-100/50"
+                  class="w-7 h-7 rounded-lg flex items-center justify-center text-red-500 bg-red-50 active:scale-90 transition-all border border-red-100/50"
                   title="Supprimer"
                 >
-                  <lucide-icon [name]="TrashIcon" class="w-4 h-4"></lucide-icon>
+                  <lucide-icon [name]="TrashIcon" class="w-3.5 h-3.5"></lucide-icon>
                 </button>
               </div>
             </div>

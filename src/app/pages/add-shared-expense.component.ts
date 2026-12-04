@@ -253,10 +253,7 @@ export class AddSharedExpenseComponent {
         if (!group) return of(null);
 
         if (existingExpense) {
-          this.expense = {
-            ...existingExpense,
-            date: (existingExpense.date as any).toDate ? (existingExpense.date as any).toDate() : existingExpense.date
-          };
+          this.expense = { ...existingExpense };
         }
 
         const memberNames: { [key: string]: string } = {};

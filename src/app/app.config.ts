@@ -7,7 +7,8 @@ import { routes } from './app.routes';
 import { provideClientHydration, withEventReplay } from '@angular/platform-browser';
 import { initializeApp, provideFirebaseApp, getApp } from '@angular/fire/app';
 import { getAuth, provideAuth, browserLocalPersistence, initializeAuth, indexedDBLocalPersistence, browserPopupRedirectResolver } from '@angular/fire/auth';
-import { getFirestore, provideFirestore } from '@angular/fire/firestore';
+import { provideHttpClient, withFetch, withInterceptors } from '@angular/common/http';
+import { authInterceptor } from './interceptors/auth.interceptor';
 import { environment } from '../environments/environment';
 
 registerLocaleData(localeFr);
@@ -30,9 +31,6 @@ export const appConfig: ApplicationConfig = {
       }
       return getAuth();
     }),
-    provideFirestore(() => {
-      const app = getApp();
-      return getFirestore(app);
-    }),
+    provideHttpClient(withFetch(), withInterceptors([authInterceptor])),
   ],
 };

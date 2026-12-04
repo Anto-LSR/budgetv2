@@ -1,23 +1,24 @@
 import { Injectable, inject, PLATFORM_ID } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { Auth, authState, signInWithPopup, signInWithRedirect, GoogleAuthProvider, signOut, getRedirectResult } from '@angular/fire/auth';
-import { Firestore, doc, setDoc } from '@angular/fire/firestore';
 import { Observable, map, from, tap } from 'rxjs';
 import { UserProfile } from '../models/budget.models';
+import { ApiService } from './api.service';
 
 @Injectable({
   providedIn: 'root'
 })
 export class AuthService {
   private auth = inject(Auth);
-  private firestore = inject(Firestore);
+  private api = inject(ApiService);
+  private savedProfileUid?: string;
   private platformId = inject(PLATFORM_ID);
 
   user$: Observable<UserProfile | null> = authState(this.auth).pipe(
     map(user => user ? { uid: user.uid, email: user.email, displayName: user.displayName } : null),
     tap(user => {
       if (user) {
-        this.saveUserProfile(user);
+        this.saveUserProfile(user.uid);
       }
     })
   );
@@ -30,10 +31,14 @@ export class AuthService {
     }
   }
 
-  private saveUserProfile(user: UserProfile) {
-    if (!isPlatformBrowser(this.platformId)) return;
-    const userRef = doc(this.firestore, `users/${user.uid}`);
-    setDoc(userRef, user, { merge: true });
+  private saveUserProfile(uid: string) {
+    if (!isPlatformBrowser(this.platformId) || this.savedProfileUid === uid) return;
+    this.savedProfileUid = uid;
+    // Le serveur lit le nom et l'email dans le jeton.
+    this.api.send('PUT', '/api/me').catch(error => {
+      this.savedProfileUid = undefined;
+      console.error('Erreur d\'enregistrement du profil:', error);
+    });
   }
 
   async loginWithGoogle() {

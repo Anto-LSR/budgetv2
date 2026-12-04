@@ -47,3 +47,8 @@ Thumbs.db
 .env
 src/environments/environment.ts
 src/environments/environment.prod.ts
+
+# Export Firestore (données personnelles) et clés
+firestore-export*.json
+*serviceAccount*.json
+*firebase-adminsdk*.json

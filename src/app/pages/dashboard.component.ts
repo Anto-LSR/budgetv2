@@ -201,7 +201,7 @@ import { LoaderComponent } from '../components/loader.component';
           </div>
         </div>
 
-        <div class="space-y-4">
+        <div class="space-y-2">
           <div *ngIf="(expenses$ | async) === null" class="py-12">
             <app-loader message="Chargement des dépenses..."></app-loader>
           </div>
@@ -209,24 +209,24 @@ import { LoaderComponent } from '../components/loader.component';
           <div *ngFor="let expense of filteredExpenses$ | async; let odd = odd"
                [class.bg-white]="!odd"
                [class.bg-striped]="odd"
-               class="p-4 rounded-2xl flex items-center gap-4 shadow-sm border border-slate-50 group">
+               class="p-4 rounded-xl flex items-center gap-3 shadow-sm border border-slate-50 group">
             <div
-              class="w-12 h-12 rounded-xl flex items-center justify-center text-white shrink-0"
+              class="w-10 h-10 rounded-lg flex items-center justify-center text-white shrink-0"
               [style.backgroundColor]="getCategoryColor(expense.categoryId) || '#94a3b8'"
             >
               <!-- Icon placeholder - in real app would use icon from category -->
-              <span class="font-bold text-lg leading-none">{{ getCategoryName(expense.categoryId)?.substring(0,1) }}</span>
+              <span class="font-bold text-base leading-none">{{ getCategoryName(expense.categoryId)?.substring(0,1) }}</span>
             </div>
             <div class="flex-1 min-w-0">
-              <h4 class="font-bold text-slate-900 truncate">{{ expense.description }}</h4>
-              <p class="text-xs text-slate-500 truncate">{{ getCategoryName(expense.categoryId) }} • {{ expense.date?.toDate() | date:'shortDate' }}</p>
+              <h4 class="font-bold text-slate-900 text-sm truncate">{{ expense.description }}</h4>
+              <p class="text-[10px] text-slate-500 truncate">{{ getCategoryName(expense.categoryId) }} • {{ expense.date | date:'shortDate' }}</p>
             </div>
-            <div class="text-right shrink-0">
-              <p class="font-bold whitespace-nowrap" [class.text-slate-900]="(expense.type || 'expense') === 'expense'" [class.text-emerald-600]="expense.type === 'income'">
+            <div class="text-right shrink-0 flex flex-col items-end justify-center gap-1">
+              <p class="font-bold text-sm whitespace-nowrap" [class.text-slate-900]="(expense.type || 'expense') === 'expense'" [class.text-emerald-600]="expense.type === 'income'">
                 {{ expense.type === 'income' ? '+' : '-' }}{{ expense.amount | number:'1.2-2' }} €
               </p>
-              <button (click)="deleteExpense(expense.id!)" class="text-red-400 opacity-0 group-hover:opacity-100 transition-opacity">
-                <lucide-icon [name]="TrashIcon" class="w-4 h-4"></lucide-icon>
+              <button (click)="deleteExpense(expense.id!)" class="text-red-400 transition-opacity p-1 hover:bg-red-50 rounded-lg">
+                <lucide-icon [name]="TrashIcon" class="w-3.5 h-3.5"></lucide-icon>
               </button>
             </div>
           </div>
@@ -365,8 +365,8 @@ export class DashboardComponent {
       return filtered.sort((a, b) => {
         let comparison = 0;
         if (sortBy === 'date') {
-          const dateA = a.date?.toDate().getTime() || 0;
-          const dateB = b.date?.toDate().getTime() || 0;
+          const dateA = a.date?.getTime() || 0;
+          const dateB = b.date?.getTime() || 0;
           comparison = dateA - dateB;
         } else {
           comparison = (a.amount || 0) - (b.amount || 0);

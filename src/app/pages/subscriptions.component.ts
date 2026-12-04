@@ -111,7 +111,7 @@ import { Category, Subscription, UserProfile } from '../models/budget.models';
           </div>
         </div>
         <div class="space-y-4">
-          <div *ngFor="let sub of subscriptions$ | async" class="bg-white p-4 rounded-2xl shadow-sm border border-slate-50 group" [class.opacity-60]="sub.isPaused">
+          <div *ngFor="let sub of subscriptions$ | async" class="bg-white p-5 rounded-2xl shadow-sm border border-slate-50 group" [class.opacity-60]="sub.isPaused">
             <div *ngIf="editingId !== sub.id" class="flex items-center gap-4">
               <div class="w-10 h-10 rounded-xl flex items-center justify-center text-white font-bold shrink-0" [style.backgroundColor]="getCategoryColor(sub.categoryId)">
                 {{ getCategoryName(sub.categoryId).substring(0,1) }}
@@ -125,7 +125,7 @@ import { Category, Subscription, UserProfile } from '../models/budget.models';
               </div>
               <div class="text-right flex items-center gap-3 shrink-0">
                 <span class="font-bold text-slate-900 whitespace-nowrap">{{ sub.amount | number:'1.2-2' }} €</span>
-                <div class="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                <div class="flex items-center gap-1">
                   <button (click)="togglePause(sub)" class="p-2 text-slate-600 hover:bg-slate-100 rounded-lg" [title]="sub.isPaused ? 'Reprendre' : 'Suspendre'">
                     <lucide-icon [name]="sub.isPaused ? PlayIcon : PauseIcon" class="w-4 h-4"></lucide-icon>
                   </button>
