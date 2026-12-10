@@ -2,7 +2,7 @@ import { Request, Response, Router } from 'express';
 import { randomUUID } from 'node:crypto';
 import { rows } from './db';
 import {
-  addMonths, contractStart, DEFAULT_PROFILES, Energy, ENERGIES, energyEnabled, needsAttention, parseMonth, profileFrom, Reading, Settings,
+  addMonths, contractStart, DEFAULT_PROFILES, Energy, ENERGIES, energyEnabled, lastYearKwh, needsAttention, parseMonth, profileFrom, Reading, Settings,
   summarize, Tariff,
 } from './energy';
 import { requireHousehold } from './household.routes';
@@ -134,6 +134,9 @@ energyRoutes.get('/household/energy/settings', async (req, res) => {
   const [sy, sm] = addMonths(...contractStart(ty, tm, settings.contractStartMonth), -12);
   const [ey, em] = addMonths(sy, sm, 12);
   const previous = await loadReadings(groupId, energy, `${sy}-${pad(sm)}-01`, `${ey}-${pad(em)}-01`);
+  const yearAgo = new Date();
+  yearAgo.setDate(yearAgo.getDate() - 365);
+  const recent = await loadReadings(groupId, energy, localDay(yearAgo), today);
   res.json({
     energy,
     annualKwh: settings.annualKwh,
@@ -142,6 +145,7 @@ energyRoutes.get('/household/energy/settings', async (req, res) => {
     profile: settings.profile,
     defaultProfile: DEFAULT_PROFILES[energy],
     lastYearProfile: profileFrom(previous, sy, sm),
+    lastYearKwh: lastYearKwh(recent),
     tariffs: await loadTariffs(groupId, energy),
   });
 });

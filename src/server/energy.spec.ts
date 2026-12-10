@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { contractStart, daysIn, profileFrom, Reading, Settings, summarize, Tariff, tariffAt } from './energy';
+import { contractStart, daysIn, lastYearKwh, profileFrom, Reading, Settings, summarize, Tariff, tariffAt } from './energy';
 
 const flat: Settings = { annualKwh: 1200, monthlyInstallment: null, contractStartMonth: 9, profile: Array(12).fill(1) };
 const gas: Tariff = { validFrom: '2026-01-01', priceKwh: 0.1788, priceKwhOffpeak: null, subscriptionMonth: 10 };
@@ -98,5 +98,14 @@ describe("profil de l'an passé", () => {
     expect(profile).toHaveLength(12);
     expect(profile[1]).toBeCloseTo((28 / 365) * 100, 1); // février
     expect(profile.reduce((s, v) => s + v, 0)).toBeCloseTo(100, 0);
+  });
+});
+
+describe('conso des 12 derniers mois', () => {
+  it('ramène les jours relevés à un an', () => {
+    expect(lastYearKwh(days('2025-12-01', 360, 10))).toBe(3650);
+  });
+  it("ne propose rien s'il manque plus d'un mois", () => {
+    expect(lastYearKwh(days('2026-06-01', 200, 10))).toBeNull();
   });
 });

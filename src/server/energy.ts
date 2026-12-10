@@ -207,6 +207,12 @@ export function profileFrom(readings: Reading[], startYear: number, startMonth: 
   return total > 0 ? totals.map(v => round((v / total) * 100, 1)) : null;
 }
 
+// Conso des 365 derniers jours relevés, ramenée à un an ; null s'il manque plus d'un mois.
+export function lastYearKwh(readings: Reading[]): number | null {
+  if (readings.length < 330) return null;
+  return Math.round((readings.reduce((s, r) => s + r.kwh, 0) * 365) / readings.length);
+}
+
 // Pastille sur l'éclair : mois en cours nettement au-dessus de l'estimation, ou régul notable.
 export function needsAttention(summary: ReturnType<typeof summarize>): boolean {
   return (summary.month.gapPct ?? 0) >= 10 || (summary.year.regul ?? 0) >= 50;

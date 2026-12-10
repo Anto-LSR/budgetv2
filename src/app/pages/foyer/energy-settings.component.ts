@@ -37,6 +37,11 @@ type TariffForm = { validFrom: string; priceKwh: number | null; priceKwhOffpeak:
             <label class="block"><span class="label">Consommation annuelle estimée (kWh)</span>
               <input class="field" type="number" inputmode="decimal" min="0" [(ngModel)]="form.annualKwh" placeholder="Sur l’échéancier ou la facture">
             </label>
+            @if (s.lastYearKwh !== null && form.annualKwh !== s.lastYearKwh) {
+              <button class="btn btn-soft !min-h-11 !text-sm" (click)="form.annualKwh = s.lastYearKwh">
+                Reprendre les 12 derniers mois : {{ s.lastYearKwh.toLocaleString('fr-FR') }} kWh
+              </button>
+            }
             <div class="grid grid-cols-2 gap-2.5">
               <label class="block"><span class="label">Mensualité (€)</span>
                 <input class="field" type="number" inputmode="decimal" step="0.01" min="0" [(ngModel)]="form.monthlyInstallment" placeholder="—">

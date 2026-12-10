@@ -109,6 +109,21 @@ def to_kwh(value: float, unit: str) -> float:
     raise RuntimeError(f"Unité inattendue : {unit!r}")
 
 
+def offpeak_ranges(day: dt.date):
+    """Plages d'heures creuses du jour : celles d'été (1er avril - 31 octobre) si elles sont définies."""
+    summer = os.environ.get("ELEC_OFFPEAK_HOURS_SUMMER", "").strip()
+    if summer and 4 <= day.month <= 10:
+        return parse_offpeak(summer)
+    return parse_offpeak(os.environ["ELEC_OFFPEAK_HOURS"])
+
+
+def offpeak_share(begins: dt.datetime, step: int) -> float:
+    """Part du pas passée en heures creuses, à la minute près (les plages peuvent commencer à xx:26)."""
+    ranges = offpeak_ranges(begins.date())
+    minutes = sum(in_offpeak(begins + dt.timedelta(minutes=i), ranges) for i in range(step))
+    return minutes / step
+
+
 def in_offpeak(moment: dt.datetime, ranges) -> bool:
     minutes = moment.hour * 60 + moment.minute
     for start, end in ranges:
@@ -143,9 +158,9 @@ def fetch_elec(days: int) -> dict:
                     result[dt.date.fromisoformat(point["d"][:10])] = (to_kwh(float(point["v"]), unit), None)
         return result
 
-    # HP/HC : courbe de charge (puissance moyenne par pas de 30 min), répartie selon les heures creuses.
+    # HP/HC : courbe de charge (puissance moyenne par pas de 30 min), répartie selon les heures creuses
+    # (à la minute près, avec des plages différentes l'été si ELEC_OFFPEAK_HOURS_SUMMER est rempli).
     # L'horodatage marque la FIN de chaque pas : 00:30 couvre 00:00-00:30.
-    ranges = parse_offpeak(offpeak)
     totals, minutes = {}, {}
     # La courbe de charge se demande par tranches de 7 jours (une seule tranche par défaut).
     chunk_start = start
@@ -162,7 +177,7 @@ def fetch_elec(days: int) -> dict:
                 begins = ends - dt.timedelta(minutes=step)
                 kwh = float(point["v"]) * step / 60 / 1000
                 total, off = totals.get(begins.date(), (0.0, 0.0))
-                totals[begins.date()] = (total + kwh, off + (kwh if in_offpeak(begins, ranges) else 0.0))
+                totals[begins.date()] = (total + kwh, off + kwh * offpeak_share(begins, step))
                 minutes[begins.date()] = minutes.get(begins.date(), 0) + step
         chunk_start = chunk_end
     # Un jour incomplet serait sous-compté : il sera repris le lendemain (23 h minimum, pour les changements d'heure).

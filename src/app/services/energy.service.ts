@@ -59,6 +59,7 @@ export type EnergySettings = {
   profile: number[];
   defaultProfile: number[];
   lastYearProfile: number[] | null;
+  lastYearKwh: number | null;
   tariffs: EnergyTariff[];
 };
 
