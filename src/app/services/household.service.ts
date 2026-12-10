@@ -21,7 +21,7 @@ export class HouseholdService {
   private url = '/api/household';
 
   household() {
-    return this.api.watch<{ household: Household | null } | null>(this.url, null);
+    return this.api.watch<{ household: Household | null; energy?: boolean } | null>(this.url, null);
   }
   choose(groupId: string) {
     return this.api.send('PUT', this.url, { groupId });

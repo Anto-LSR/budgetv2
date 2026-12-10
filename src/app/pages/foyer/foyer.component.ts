@@ -1,12 +1,13 @@
 import { Component, inject, PLATFORM_ID } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { BellRing, LucideAngularModule, Settings } from 'lucide-angular';
-import { of, switchMap } from 'rxjs';
+import { BellRing, LucideAngularModule, Settings, Zap } from 'lucide-angular';
+import { distinctUntilChanged, map, of, switchMap } from 'rxjs';
 import { LoaderComponent } from '../../components/loader.component';
 import { AuthService } from '../../services/auth.service';
 import { ConfirmService } from '../../services/confirm.service';
+import { EnergyService } from '../../services/energy.service';
 import { HouseholdService } from '../../services/household.service';
 import { SharedBudgetService } from '../../services/shared-budget.service';
 import { PageHeaderComponent } from '../../ui/page-header.component';
@@ -28,6 +29,15 @@ type Section = 'courses' | 'afaire' | 'fait' | 'rappels' | 'entretien';
     @if (state(); as state) {
       @if (state.household; as household) {
         <app-page-header title="Foyer" [subtitle]="household.name">
+          @if (state.energy) {
+            <a class="icon-btn relative" routerLink="/foyer/energie"
+               [attr.aria-label]="energyStatus()?.attention ? 'Énergie (écart à surveiller)' : 'Énergie'">
+              <lucide-icon [name]="ZapIcon" class="size-6"></lucide-icon>
+              @if (energyStatus()?.attention) {
+                <span class="absolute right-2.5 top-2.5 size-2.5 rounded-full bg-amber-500 ring-2 ring-slate-100"></span>
+              }
+            </a>
+          }
           <button class="icon-btn" (click)="settings = true" aria-label="Notifications et réglages">
             <lucide-icon [name]="SettingsIcon" class="size-6"></lucide-icon>
           </button>
@@ -106,6 +116,7 @@ export class FoyerComponent {
 
   readonly SettingsIcon = Settings;
   readonly BellIcon = BellRing;
+  readonly ZapIcon = Zap;
   readonly sections: { id: Section; label: string }[] = [
     { id: 'courses', label: 'Courses' },
     { id: 'afaire', label: 'À faire' },
@@ -122,6 +133,13 @@ export class FoyerComponent {
     ? this.auth.user$.pipe(switchMap(user => user ? this.shared.getGroups(user.uid) : of([])))
     : of([]));
   ntfy = toSignal(this.service.notifications());
+  // Seulement pour le foyer qui a le suivi énergie : les autres n'appellent jamais ces routes.
+  private energy = inject(EnergyService);
+  energyStatus = toSignal(toObservable(this.state).pipe(
+    map(state => !!state?.energy),
+    distinctUntilChanged(),
+    switchMap(enabled => (enabled ? this.energy.status() : of(null))),
+  ));
 
   show(section: Section) {
     this.section = section;

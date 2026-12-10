@@ -11,6 +11,8 @@ import { SharedExpenseDetailsComponent } from './pages/shared-expense-details.co
 import { AddSharedExpenseComponent } from './pages/add-shared-expense.component';
 import { JoinGroupComponent } from './pages/join-group.component';
 import { FoyerComponent } from './pages/foyer/foyer.component';
+import { EnergyComponent } from './pages/foyer/energy.component';
+import { EnergySettingsComponent } from './pages/foyer/energy-settings.component';
 import { authGuard } from './guards/auth.guard';
 
 export const routes: Routes = [
@@ -28,6 +30,8 @@ export const routes: Routes = [
   { path: 'shared-expenses/:id/edit/:expenseId', component: AddSharedExpenseComponent, canActivate: [authGuard] },
   { path: 'shared-expenses/join/:id', component: JoinGroupComponent, canActivate: [authGuard] },
   { path: 'foyer', component: FoyerComponent, canActivate: [authGuard] },
+  { path: 'foyer/energie', component: EnergyComponent, canActivate: [authGuard] },
+  { path: 'foyer/energie/reglages', component: EnergySettingsComponent, canActivate: [authGuard] },
   { path: '', redirectTo: '/dashboard', pathMatch: 'full' },
   { path: '**', redirectTo: '/dashboard' }
 ];

@@ -54,3 +54,9 @@ src/environments/environment.prod.ts
 firestore-export*.json
 *serviceAccount*.json
 *firebase-adminsdk*.json
+
+# Job énergie : secrets, environnement Python, journal
+/jobs/energy/.env
+/jobs/energy/.venv
+/jobs/energy/fetch.log
+__pycache__/

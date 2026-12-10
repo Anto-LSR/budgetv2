@@ -1,6 +1,7 @@
 import { Request, Response, Router } from 'express';
 import { randomUUID } from 'node:crypto';
 import { rows, transaction } from './db';
+import { energyEnabled } from './energy';
 import { requireMember } from './groups';
 import { currentUser, date, HttpError, num, param, text, uid } from './http';
 import { notify, topicOf } from './notify';
@@ -9,7 +10,7 @@ import { Repeat, REPEATS } from './schedule';
 export const householdRoutes = Router();
 
 // Le foyer d'une personne : un de ses groupes, désigné comme tel.
-async function householdOf(userId: string) {
+export async function householdOf(userId: string) {
   const [household] = await rows<{ id: string; name: string }>(
     `SELECT g.id, g.name FROM households h
      JOIN shared_groups g ON g.id = h.group_id
@@ -20,7 +21,7 @@ async function householdOf(userId: string) {
   return household;
 }
 
-async function requireHousehold(res: Response): Promise<string> {
+export async function requireHousehold(res: Response): Promise<string> {
   const household = await householdOf(uid(res));
   if (!household) throw new HttpError(404, 'Aucun foyer choisi');
   return household.id;
@@ -50,7 +51,8 @@ function name(value: unknown, field: string, max = 150): string {
 }
 
 householdRoutes.get('/household', async (_req, res) => {
-  res.json({ household: (await householdOf(uid(res))) ?? null });
+  const household = (await householdOf(uid(res))) ?? null;
+  res.json({ household, energy: energyEnabled(household?.id) });
 });
 
 householdRoutes.put('/household', async (req, res) => {
