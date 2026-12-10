@@ -121,7 +121,7 @@ function shift(month: string, n: number) {
                 <div class="grid grid-cols-3 gap-2 text-center">
                   <div class="rounded-2xl bg-slate-50 px-1 py-2.5"><div class="text-xs text-slate-500">Réel</div><div class="text-lg font-bold">{{ eur0(c.cost) }}</div></div>
                   <div class="rounded-2xl bg-slate-50 px-1 py-2.5"><div class="text-xs text-slate-500">Estimé</div><div class="text-lg font-bold">{{ eur0(c.estCostToDate) }}</div></div>
-                  <div class="rounded-2xl bg-slate-50 px-1 py-2.5"><div class="text-xs text-slate-500">Mensualités</div><div class="text-lg font-bold">{{ eur0(c.paid) }}</div></div>
+                  <div class="rounded-2xl bg-slate-50 px-1 py-2.5"><div class="text-xs text-slate-500">Payé à ce jour</div><div class="text-lg font-bold">{{ eur0(c.paid) }}</div></div>
                 </div>
               } @else {
                 <p class="text-sm text-slate-500">Réglez aussi {{ energy() === 'gas' ? 'l’électricité' : 'le gaz' }} (estimation et tarif) pour estimer la régularisation commune.</p>
@@ -136,7 +136,7 @@ function shift(month: string, n: number) {
               <div class="grid grid-cols-3 gap-2 text-center">
                 <div class="rounded-2xl bg-slate-50 px-1 py-2.5"><div class="text-xs text-slate-500">Réel</div><div class="text-lg font-bold">{{ eur0(d.year.cost) }}</div></div>
                 <div class="rounded-2xl bg-slate-50 px-1 py-2.5"><div class="text-xs text-slate-500">Estimé</div><div class="text-lg font-bold">{{ eur0(d.year.estCostToDate) }}</div></div>
-                <div class="rounded-2xl bg-slate-50 px-1 py-2.5"><div class="text-xs text-slate-500">Mensualités</div><div class="text-lg font-bold">{{ eur0(d.year.paid) }}</div></div>
+                <div class="rounded-2xl bg-slate-50 px-1 py-2.5"><div class="text-xs text-slate-500">Payé à ce jour</div><div class="text-lg font-bold">{{ eur0(d.year.paid) }}</div></div>
               </div>
               @if (d.year.installment === null) {
                 <p class="text-sm text-slate-500">Indiquez votre mensualité dans les réglages pour estimer la régularisation.</p>
