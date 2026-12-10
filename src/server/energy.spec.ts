@@ -147,3 +147,27 @@ describe('début du suivi (emménagement)', () => {
     expect(all.year.estCostYear).toBeCloseTo((1200 - (100 / 30) * 5) * 0.1788 + 120 - (5 * 10) / 30, 1);
   });
 });
+
+describe('chauffage', () => {
+  // Janvier à décembre ; le mois le plus bas (2 %) donne la conso de base, sans chauffage.
+  const profile = [16, 14, 11, 8, 5, 2, 2, 2, 4, 8, 13, 15];
+  const heat: Settings = { annualKwh: 3000, monthlyInstallment: 0, contractStartMonth: 11, profile, heating: true };
+  const nov = (3000 * 13) / 100; // estimation de novembre
+  const base = (3000 * 2) / 100; // base mensuelle
+  // Novembre consommé : base + deux fois le chauffage prévu.
+  const readings = days('2026-11-01', 30, (base + 2 * (nov - base)) / 30);
+
+  it("n'applique l'écart qu'à la part chauffage des mois restants", () => {
+    const s = summarize({ readings, tariffs: [gas], settings: heat, month: '2026-11', today: '2026-12-01' });
+    const restKwh = 3000 - nov;
+    const restBase = base * 11;
+    const expected = (base + 2 * (nov - base)) * 0.1788 + (restBase + 2 * (restKwh - restBase)) * 0.1788 + 120;
+    expect(s.year.projection).toBeCloseTo(expected, 1);
+  });
+
+  it("sans chauffage, l'écart s'applique à tout le reste de l'année", () => {
+    const s = summarize({ readings, tariffs: [gas], settings: { ...heat, heating: false }, month: '2026-11', today: '2026-12-01' });
+    const trend = (base + 2 * (nov - base)) / nov;
+    expect(s.year.projection).toBeCloseTo((base + 2 * (nov - base)) * 0.1788 + (3000 - nov) * trend * 0.1788 + 120, 1);
+  });
+});

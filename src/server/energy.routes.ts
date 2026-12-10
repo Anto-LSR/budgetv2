@@ -93,7 +93,8 @@ async function householdSettings(groupId: string): Promise<Household> {
 
 async function summaryFor(groupId: string, energy: Energy, month: string, household: Household) {
   const shared = household.shared;
-  const settings = { ...(await loadSettings(groupId, energy)), trackingStart: household.trackingStart };
+  // Ici le gaz chauffe le logement ; l'électricité non.
+  const settings = { ...(await loadSettings(groupId, energy)), trackingStart: household.trackingStart, heating: energy === 'gas' };
   // Avec une mensualité commune, la régul se calcule sur les deux énergies ensemble (voir combinedFor).
   if (shared !== null) settings.monthlyInstallment = null;
   const [y, m] = parseMonth(month);

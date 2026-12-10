@@ -66,6 +66,18 @@ function shift(month: string, n: number) {
           </div>
         }
 
+        @if (regul(d); as r) {
+          <section class="rounded-3xl px-4 py-4" [class]="r.amount > 0 ? 'bg-amber-100 text-amber-950' : 'bg-emerald-100 text-emerald-950'">
+            <div class="text-sm font-semibold">Régul de {{ regulMonth(d) }}, estimée aujourd’hui</div>
+            <div class="mt-0.5 text-[30px] font-bold leading-tight">≈ {{ r.amount > 0 ? eur0(r.amount) + ' à payer' : eur0(-r.amount) + ' remboursés' }}</div>
+            <p class="mt-1.5 text-sm leading-snug">{{ r.detail }}</p>
+            <p class="mt-1.5 text-xs leading-snug opacity-80">
+              Le réel jusqu’au {{ day(d.year.lastDay) }}, puis l’estimation des mois restants corrigée de l’écart constaté.
+              Pour le gaz, l’écart ne porte que sur le chauffage : l’été reste compté sans chauffage.
+            </p>
+          </section>
+        }
+
         <section class="card space-y-3.5">
           @if (d.month.kwh !== null) {
             <div class="flex items-start justify-between gap-3">
@@ -111,13 +123,6 @@ function shift(month: string, n: number) {
                   <div class="rounded-2xl bg-slate-50 px-1 py-2.5"><div class="text-xs text-slate-500">Estimé</div><div class="text-lg font-bold">{{ eur0(c.estCostToDate) }}</div></div>
                   <div class="rounded-2xl bg-slate-50 px-1 py-2.5"><div class="text-xs text-slate-500">Mensualités</div><div class="text-lg font-bold">{{ eur0(c.paid) }}</div></div>
                 </div>
-                @if (c.regul !== null) {
-                  <div class="rounded-2xl px-3.5 py-3" [class]="c.regul > 0 ? 'bg-amber-100 text-amber-900' : 'bg-emerald-100 text-emerald-900'">
-                    <div class="text-sm font-semibold">Régularisation estimée en fin de contrat</div>
-                    <div class="mt-0.5 text-2xl font-bold">≈ {{ c.regul > 0 ? '+' + eur0(c.regul) + ' à payer' : eur0(-c.regul) + ' remboursés' }}</div>
-                    <div class="mt-1 text-sm leading-snug">Coût projeté sur l’année : gaz {{ eur0(c.parts.gas) }} + électricité {{ eur0(c.parts.elec) }}, pour {{ eur0(c.installment * 12) }} de mensualités ({{ eur(c.installment) }}/mois).</div>
-                  </div>
-                }
               } @else {
                 <p class="text-sm text-slate-500">Réglez aussi {{ energy() === 'gas' ? 'l’électricité' : 'le gaz' }} (estimation et tarif) pour estimer la régularisation commune.</p>
               }
@@ -133,13 +138,7 @@ function shift(month: string, n: number) {
                 <div class="rounded-2xl bg-slate-50 px-1 py-2.5"><div class="text-xs text-slate-500">Estimé</div><div class="text-lg font-bold">{{ eur0(d.year.estCostToDate) }}</div></div>
                 <div class="rounded-2xl bg-slate-50 px-1 py-2.5"><div class="text-xs text-slate-500">Mensualités</div><div class="text-lg font-bold">{{ eur0(d.year.paid) }}</div></div>
               </div>
-              @if (d.year.regul !== null) {
-                <div class="rounded-2xl px-3.5 py-3" [class]="d.year.regul > 0 ? 'bg-amber-100 text-amber-900' : 'bg-emerald-100 text-emerald-900'">
-                  <div class="text-sm font-semibold">Régularisation estimée en fin de contrat</div>
-                  <div class="mt-0.5 text-2xl font-bold">≈ {{ d.year.regul > 0 ? '+' + eur0(d.year.regul) + ' à payer' : eur0(-d.year.regul) + ' remboursés' }}</div>
-                  <div class="mt-1 text-sm leading-snug">Si l’écart actuel ({{ pct(d.year.gapPct ?? 0) }}) se maintient jusqu’au {{ day(d.year.end, true) }}. Mensualités : {{ eur(d.year.installment) }}/mois.</div>
-                </div>
-              } @else if (d.year.installment === null) {
+              @if (d.year.installment === null) {
                 <p class="text-sm text-slate-500">Indiquez votre mensualité dans les réglages pour estimer la régularisation.</p>
               }
             </div>
@@ -260,6 +259,28 @@ export class EnergyComponent {
 
   chartLabel(d: EnergySummary) {
     return d.months.map(m => `${this.monthName(m.month)} : estimé ${formatKwh(m.estKwh)}${m.kwh !== null ? `, réel ${formatKwh(m.kwh)}` : ''}`).join(' ; ');
+  }
+
+  // La régul tombe le mois qui suit la fin de l'année de contrat.
+  regulMonth(d: EnergySummary) {
+    return formatMonth(shift(d.year.end.slice(0, 7), 1));
+  }
+
+  regul(d: EnergySummary): { amount: number; detail: string } | null {
+    const c = d.combined;
+    if (c && c.regul !== null) {
+      return {
+        amount: c.regul,
+        detail: `Coût prévu sur l’année : gaz ${this.eur0(c.parts.gas)} + électricité ${this.eur0(c.parts.elec)} = ${this.eur0(c.projection)}, pour ${this.eur0(c.installment * 12)} de mensualités (${this.eur(c.installment)} × 12).`,
+      };
+    }
+    if (d.sharedInstallment === null && d.year.regul !== null && d.year.installment !== null) {
+      return {
+        amount: d.year.regul,
+        detail: `Coût prévu sur l’année : ${this.eur0(d.year.projection)}, pour ${this.eur0(d.year.installment * 12)} de mensualités (${this.eur(d.year.installment)} × 12).`,
+      };
+    }
+    return null;
   }
 
   // L'écart dit en clair : « +118 % » = 118 % de plus que prévu, soit 2,2 fois l'estimation.

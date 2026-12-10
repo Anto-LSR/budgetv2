@@ -17,6 +17,8 @@ export type Settings = {
   profile: number[];
   // Premier jour suivi (emménagement) : les jours d'avant ne comptent ni dans le réel ni dans l'estimation.
   trackingStart?: string | null;
+  // Énergie de chauffage : l'écart constaté ne s'applique qu'à la part chauffage, pas à la conso de base de l'été.
+  heating?: boolean;
 };
 
 // Parts mensuelles de la conso annuelle, de janvier à décembre (total 100).
@@ -82,6 +84,12 @@ export function tariffAt(tariffs: Tariff[], day: string): Tariff | null {
   return found ?? [...tariffs].sort((a, b) => a.validFrom.localeCompare(b.validFrom))[0] ?? null;
 }
 
+// Conso de base d'un mois (sans chauffage) : celle du mois le plus bas du profil.
+export function baseMonthKwh(settings: Settings): number {
+  const total = settings.profile.reduce((s, v) => s + v, 0);
+  return total > 0 ? (settings.annualKwh * Math.min(...settings.profile)) / total : 0;
+}
+
 export function monthEstimateKwh(settings: Settings, month: number): number {
   const total = settings.profile.reduce((s, v) => s + v, 0);
   return total > 0 ? (settings.annualKwh * (settings.profile[month - 1] ?? 0)) / total : 0;
@@ -99,9 +107,10 @@ type Context = { byDay: Map<string, Reading>; tariffs: Tariff[]; settings: Setti
 function monthStats(ctx: Context, year: number, month: number) {
   const dim = daysIn(year, month);
   const estDayKwh = monthEstimateKwh(ctx.settings, month) / dim;
+  const baseDayKwh = ctx.settings.heating ? Math.min(baseMonthKwh(ctx.settings) / dim, estDayKwh) : 0;
   const priced = ctx.tariffs.length > 0;
   let kwh = 0, off = 0, hasOff = false, days = 0, tracked = 0, lastDay: string | null = null;
-  let energy = 0, sub = 0, estEnergyToDate = 0, estEnergyAll = 0, subAll = 0;
+  let energy = 0, sub = 0, estEnergyToDate = 0, estEnergyAll = 0, subAll = 0, baseEnergyToDate = 0, baseEnergyAll = 0;
 
   for (let d = 1; d <= dim; d++) {
     const day = dayKey(year, month, d);
@@ -110,7 +119,9 @@ function monthStats(ctx: Context, year: number, month: number) {
     const t = tariffAt(ctx.tariffs, day);
     const daySub = t ? t.subscriptionMonth / dim : 0;
     const estEnergy = t ? energyCost(estDayKwh, estDayKwh * ctx.offShare, t) : 0;
+    const baseEnergy = t ? energyCost(baseDayKwh, baseDayKwh * ctx.offShare, t) : 0;
     estEnergyAll += estEnergy;
+    baseEnergyAll += baseEnergy;
     subAll += daySub;
     const r = ctx.byDay.get(day);
     if (!r) continue;
@@ -124,6 +135,7 @@ function monthStats(ctx: Context, year: number, month: number) {
     if (t) energy += energyCost(r.kwh, r.kwhOffpeak, t);
     sub += daySub;
     estEnergyToDate += estEnergy;
+    baseEnergyToDate += baseEnergy;
   }
 
   const estKwhToDate = estDayKwh * days;
@@ -143,7 +155,7 @@ function monthStats(ctx: Context, year: number, month: number) {
       estCostToDate: priced ? round(estEnergyToDate + sub) : null,
       gapPct: days && estKwhToDate > 0 ? round((kwh / estKwhToDate - 1) * 100, 1) : null,
     } satisfies MonthStats,
-    raw: { kwh, energy, sub, estKwhToDate, estEnergyToDate, estEnergyAll, subAll, days },
+    raw: { kwh, energy, sub, estKwhToDate, estEnergyToDate, estEnergyAll, subAll, days, baseKwhToDate: baseDayKwh * days, baseEnergyToDate, baseEnergyAll },
   };
 }
 
@@ -181,8 +193,18 @@ export function summarize(input: { readings: Reading[]; tariffs: Tariff[]; setti
   const trend = estKwhToDate > 0 ? kwh / estKwhToDate : 1;
   const hasData = sum(r => r.days) > 0;
 
-  // Projection : le réel, plus le reste de l'année estimé et corrigé de l'écart constaté.
-  const projection = priced && hasData ? cost + (estEnergyYear - estEnergyToDate) * trend + (subYear - subToDate) : null;
+  // Reste de l'année : l'estimation corrigée de l'écart constaté. Pour le chauffage, l'écart ne porte que
+  // sur la part chauffage : la conso de base (eau chaude, cuisine) des mois restants reste celle estimée.
+  const restEnergy = estEnergyYear - estEnergyToDate;
+  let rest = restEnergy * trend;
+  if (settings.heating) {
+    const baseKwhToDate = sum(r => r.baseKwhToDate);
+    const heatEstToDate = estKwhToDate - baseKwhToDate;
+    const heatTrend = heatEstToDate > 0 ? Math.max(0, (kwh - baseKwhToDate) / heatEstToDate) : trend;
+    const restBase = sum(r => r.baseEnergyAll) - sum(r => r.baseEnergyToDate);
+    rest = restBase + (restEnergy - restBase) * heatTrend;
+  }
+  const projection = priced && hasData ? cost + rest + (subYear - subToDate) : null;
   const installment = settings.monthlyInstallment;
   const monthsStarted = months.filter(x => `${x.stats.month}-01` <= today).length;
 
