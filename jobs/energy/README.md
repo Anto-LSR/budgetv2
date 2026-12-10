@@ -2,49 +2,43 @@
 
 Chaque matin, `fetch_energy.py` récupère la conso des derniers jours (GRDF pour le gaz,
 Conso API pour l'électricité) et l'enregistre dans la base. Il appelle chaque source
-une fois par jour au plus, et le relancer ne crée pas de doublons.
+une fois par jour au plus, et le relancer ne crée pas de doublons. Il n'écrit aucun
+fichier : tout va dans la base, et les messages sur la sortie standard.
 
-Les identifiants restent dans `jobs/energy/.env`, sur le serveur seulement (jamais dans git).
+Le script lit ses réglages dans les variables d'environnement, et en complément dans un
+`.env` posé à côté de lui s'il existe (facultatif). Les identifiants ne vont jamais dans git.
 
-## Installation sur le VPS (une seule fois)
+## Installation sur le VPS
 
-Remplacer `/chemin/vers/budgetV2` par le dossier du projet sur le VPS.
+| Quoi | Où |
+|---|---|
+| Code | `/srv/budget/api/code/jobs/energy/` (branche `main`, mis à jour par `deploy-budget`) |
+| Environnement Python | `/opt/budget-energie/venv` (dépendances de `requirements.txt`) |
+| Réglages de l'API, dont `ENERGY_GROUP_ID` et les `DB_…` | `/etc/budget-api.env` (root, 600) |
+| Identifiants GRDF / Enedis et heures creuses | `/etc/budget-energie.env` (root, 600) |
+| Lancement quotidien | timer systemd `budget-energie.timer`, vers 9 h 40, utilisateur dynamique non root |
+| Journal | `journalctl -u budget-energie` |
 
-```bash
-sudo apt install -y python3-venv
-```
+`ENERGY_GROUP_ID` est l'identifiant du groupe foyer qui a accès au suivi : ouvrez le groupe
+dans l'onglet Partagé, c'est la fin de l'adresse (`/shared-expenses/<identifiant>`). Sans
+cette ligne dans `/etc/budget-api.env`, personne ne voit le suivi énergie.
 
-```bash
-cd /chemin/vers/budgetV2/jobs/energy && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
-```
-
-```bash
-cd /chemin/vers/budgetV2/jobs/energy && cp .env.example .env && chmod 600 .env && nano .env
-```
-
-`ENERGY_GROUP_ID` est l'identifiant de votre groupe foyer : ouvrez le groupe dans l'onglet
-Partagé, c'est la fin de l'adresse (`/shared-expenses/<identifiant>`).
-
-Dans le `.env` de l'API (à la racine du projet), ajouter la même ligne `ENERGY_GROUP_ID=…`
-pour afficher l'éclair dans le Foyer, puis redémarrer l'API. Sans cette ligne, personne
-ne voit le suivi énergie.
-
-Premier essai à la main, en récupérant l'année écoulée :
+Compléter les identifiants (voir `.env.example` pour la liste des variables) :
 
 ```bash
-/chemin/vers/budgetV2/jobs/energy/.venv/bin/python /chemin/vers/budgetV2/jobs/energy/fetch_energy.py --days 365
+sudo nano /etc/budget-energie.env
 ```
 
-## Lancement automatique
+Premier essai, en récupérant l'année écoulée :
 
 ```bash
-crontab -e
+sudo budget-energie --days 365
 ```
 
-Ajouter cette ligne (tous les jours à 9 h 40 : Enedis publie la veille vers 8 h) :
+Voir les derniers passages :
 
-```
-40 9 * * * /chemin/vers/budgetV2/jobs/energy/.venv/bin/python /chemin/vers/budgetV2/jobs/energy/fetch_energy.py >> /chemin/vers/budgetV2/jobs/energy/fetch.log 2>&1
+```bash
+journalctl -u budget-energie -n 50
 ```
 
 ## Options
@@ -52,3 +46,11 @@ Ajouter cette ligne (tous les jours à 9 h 40 : Enedis publie la veille vers 8 h
 - `--only gas` ou `--only elec` : une seule source.
 - `--days 30` : récupérer plus de jours (7 par défaut).
 - `--force` : rappeler une source déjà appelée aujourd'hui (pour un essai seulement).
+
+## Où trouver les identifiants
+
+- GRDF : compte sur monespace.grdf.fr ; numéro PCE (14 chiffres) sur la facture de gaz.
+- Enedis : numéro PRM (14 chiffres) sur la facture d'électricité ; jeton sur conso.boris.sh,
+  après avoir autorisé Conso-API dans l'espace Enedis (accès valable 3 ans).
+- Heures creuses : sur la facture d'électricité. Pour l'option HP/HC, l'enregistrement de la
+  consommation horaire doit être activé dans l'espace Enedis.
