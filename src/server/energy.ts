@@ -43,6 +43,7 @@ export type YearStats = {
   estCostToDate: number | null;
   estCostYear: number | null;
   installment: number | null;
+  monthsStarted: number;
   paid: number | null;
   projection: number | null;
   regul: number | null;
@@ -184,6 +185,7 @@ export function summarize(input: { readings: Reading[]; tariffs: Tariff[]; setti
     estCostToDate: priced && hasData ? round(estEnergyToDate + subToDate) : null,
     estCostYear: priced ? round(estEnergyYear + subYear) : null,
     installment,
+    monthsStarted,
     paid: installment !== null ? round(installment * monthsStarted) : null,
     projection: roundOrNull(projection),
     regul: installment !== null && projection !== null ? round(projection - installment * 12) : null,
@@ -207,6 +209,21 @@ export function profileFrom(readings: Reading[], startYear: number, startMonth: 
   return total > 0 ? totals.map(v => round((v / total) * 100, 1)) : null;
 }
 
+// Contrat bi-énergie : une seule mensualité, donc une seule régularisation pour le gaz et l'électricité.
+export function combine(gas: YearStats, elec: YearStats, installment: number) {
+  const projection = gas.projection !== null && elec.projection !== null ? round(gas.projection + elec.projection) : null;
+  return {
+    installment,
+    paid: round(installment * Math.max(gas.monthsStarted, elec.monthsStarted)),
+    cost: gas.cost !== null && elec.cost !== null ? round(gas.cost + elec.cost) : null,
+    estCostToDate: gas.estCostToDate !== null && elec.estCostToDate !== null ? round(gas.estCostToDate + elec.estCostToDate) : null,
+    projection,
+    regul: projection !== null ? round(projection - installment * 12) : null,
+    parts: { gas: gas.projection, elec: elec.projection },
+  };
+}
+export type Combined = ReturnType<typeof combine>;
+
 // Conso des 365 derniers jours relevés, ramenée à un an ; null s'il manque plus d'un mois.
 export function lastYearKwh(readings: Reading[]): number | null {
   if (readings.length < 330) return null;
@@ -214,6 +231,6 @@ export function lastYearKwh(readings: Reading[]): number | null {
 }
 
 // Pastille sur l'éclair : mois en cours nettement au-dessus de l'estimation, ou régul notable.
-export function needsAttention(summary: ReturnType<typeof summarize>): boolean {
-  return (summary.month.gapPct ?? 0) >= 10 || (summary.year.regul ?? 0) >= 50;
+export function needsAttention(summary: ReturnType<typeof summarize>, combined?: Combined | null): boolean {
+  return (summary.month.gapPct ?? 0) >= 10 || (summary.year.regul ?? 0) >= 50 || (combined?.regul ?? 0) >= 50;
 }

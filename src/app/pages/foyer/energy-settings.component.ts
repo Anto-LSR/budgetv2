@@ -13,7 +13,10 @@ import { PageHeaderComponent } from '../../ui/page-header.component';
 import { SheetComponent } from '../../ui/sheet.component';
 import { ToastService } from '../../ui/toast.service';
 
-type Form = { annualKwh: number | null; monthlyInstallment: number | null; contractStartMonth: number; profile: number[] };
+type Form = {
+  annualKwh: number | null; monthlyInstallment: number | null; contractStartMonth: number; profile: number[];
+  shared: boolean; sharedInstallment: number | null;
+};
 type TariffForm = { validFrom: string; priceKwh: number | null; priceKwhOffpeak: number | null; subscriptionMonth: number | null };
 
 @Component({
@@ -42,10 +45,20 @@ type TariffForm = { validFrom: string; priceKwh: number | null; priceKwhOffpeak:
                 Reprendre les 12 derniers mois : {{ s.lastYearKwh.toLocaleString('fr-FR') }} kWh
               </button>
             }
+            <label class="flex min-h-11 items-center gap-3 px-1">
+              <input type="checkbox" class="size-5 accent-indigo-600" [(ngModel)]="form.shared">
+              <span class="text-sm font-medium text-slate-700">Une seule mensualité pour le gaz et l’électricité</span>
+            </label>
             <div class="grid grid-cols-2 gap-2.5">
-              <label class="block"><span class="label">Mensualité (€)</span>
-                <input class="field" type="number" inputmode="decimal" step="0.01" min="0" [(ngModel)]="form.monthlyInstallment" placeholder="—">
-              </label>
+              @if (form.shared) {
+                <label class="block"><span class="label">Mensualité commune (€)</span>
+                  <input class="field" type="number" inputmode="decimal" step="0.01" min="0" [(ngModel)]="form.sharedInstallment" placeholder="—">
+                </label>
+              } @else {
+                <label class="block"><span class="label">Mensualité (€)</span>
+                  <input class="field" type="number" inputmode="decimal" step="0.01" min="0" [(ngModel)]="form.monthlyInstallment" placeholder="—">
+                </label>
+              }
               <label class="block"><span class="label">Début du contrat</span>
                 <select class="field" [(ngModel)]="form.contractStartMonth">
                   @for (name of months; track $index) {
@@ -184,6 +197,8 @@ export class EnergySettingsComponent {
           monthlyInstallment: s.monthlyInstallment,
           contractStartMonth: s.contractStartMonth,
           profile: [...s.profile],
+          shared: s.sharedInstallment !== null,
+          sharedInstallment: s.sharedInstallment,
         };
       }
     });
@@ -230,15 +245,23 @@ export class EnergySettingsComponent {
       this.toast.show('Le profil saisonnier est vide');
       return;
     }
+    const amount = (v: number | null) => (v === null || (v as unknown) === '' ? null : Number(v));
+    if (f.shared && amount(f.sharedInstallment) === null) {
+      this.toast.show('Indiquez la mensualité commune');
+      return;
+    }
     this.saving = true;
     this.reload = true;
-    const ok = await this.toast.run(() => this.service.saveSettings({
-      energy: this.energy(),
-      annualKwh: Number(f.annualKwh),
-      monthlyInstallment: f.monthlyInstallment === null || (f.monthlyInstallment as unknown) === '' ? null : Number(f.monthlyInstallment),
-      contractStartMonth: f.contractStartMonth,
-      profile: f.profile.map(v => Number(v) || 0),
-    }), 'Réglages enregistrés');
+    const ok = await this.toast.run(async () => {
+      await this.service.saveSettings({
+        energy: this.energy(),
+        annualKwh: Number(f.annualKwh),
+        monthlyInstallment: f.shared ? null : amount(f.monthlyInstallment),
+        contractStartMonth: f.contractStartMonth,
+        profile: f.profile.map(v => Number(v) || 0),
+      });
+      await this.service.saveSharedInstallment(f.shared ? amount(f.sharedInstallment) : null);
+    }, 'Réglages enregistrés');
     if (!ok) this.reload = false;
     this.saving = false;
   }

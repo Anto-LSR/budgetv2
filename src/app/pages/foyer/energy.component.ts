@@ -98,7 +98,30 @@ function shift(month: string, n: number) {
           }
         </section>
 
-        @if (d.configured) {
+        @if (d.configured && d.sharedInstallment !== null) {
+          <section>
+            <h2 class="section-title !mt-2">Gaz + électricité · depuis le {{ day(d.year.start, true) }}</h2>
+            <div class="card space-y-3.5">
+              @if (d.combined; as c) {
+                <div class="grid grid-cols-3 gap-2 text-center">
+                  <div class="rounded-2xl bg-slate-50 px-1 py-2.5"><div class="text-xs text-slate-500">Réel</div><div class="text-lg font-bold">{{ eur0(c.cost) }}</div></div>
+                  <div class="rounded-2xl bg-slate-50 px-1 py-2.5"><div class="text-xs text-slate-500">Estimé</div><div class="text-lg font-bold">{{ eur0(c.estCostToDate) }}</div></div>
+                  <div class="rounded-2xl bg-slate-50 px-1 py-2.5"><div class="text-xs text-slate-500">Mensualités</div><div class="text-lg font-bold">{{ eur0(c.paid) }}</div></div>
+                </div>
+                @if (c.regul !== null) {
+                  <div class="rounded-2xl px-3.5 py-3" [class]="c.regul > 0 ? 'bg-amber-100 text-amber-900' : 'bg-emerald-100 text-emerald-900'">
+                    <div class="text-sm font-semibold">Régularisation estimée en fin de contrat</div>
+                    <div class="mt-0.5 text-2xl font-bold">≈ {{ c.regul > 0 ? '+' + eur0(c.regul) + ' à payer' : eur0(-c.regul) + ' remboursés' }}</div>
+                    <div class="mt-1 text-sm leading-snug">Coût projeté sur l’année : gaz {{ eur0(c.parts.gas) }} + électricité {{ eur0(c.parts.elec) }}, pour {{ eur0(c.installment * 12) }} de mensualités ({{ eur(c.installment) }}/mois).</div>
+                  </div>
+                }
+              } @else {
+                <p class="text-sm text-slate-500">Réglez aussi {{ energy() === 'gas' ? 'l’électricité' : 'le gaz' }} (estimation et tarif) pour estimer la régularisation commune.</p>
+              }
+              <p class="text-sm text-slate-600">{{ labels[energy()] }} seul : {{ eur0(d.year.cost) }} réels pour {{ eur0(d.year.estCostToDate) }} estimés ({{ pct(d.year.gapPct ?? 0) || '0 %' }}).</p>
+            </div>
+          </section>
+        } @else if (d.configured) {
           <section>
             <h2 class="section-title !mt-2">Année de contrat · depuis le {{ day(d.year.start, true) }}</h2>
             <div class="card space-y-3.5">
@@ -118,7 +141,9 @@ function shift(month: string, n: number) {
               }
             </div>
           </section>
+        }
 
+        @if (d.configured) {
           <section>
             <h2 class="section-title !mt-2">Mois par mois (kWh)</h2>
             <div class="card">

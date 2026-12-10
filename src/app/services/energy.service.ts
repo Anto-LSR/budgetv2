@@ -35,6 +35,17 @@ export type EnergyYear = {
   gapPct: number | null;
 };
 
+// Contrat bi-énergie : une mensualité et une régul pour le gaz et l'électricité ensemble.
+export type EnergyCombined = {
+  installment: number;
+  paid: number;
+  cost: number | null;
+  estCostToDate: number | null;
+  projection: number | null;
+  regul: number | null;
+  parts: Record<Energy, number | null>;
+};
+
 export type EnergyTariff = {
   id: string; validFrom: string; priceKwh: number; priceKwhOffpeak: number | null; subscriptionMonth: number;
 };
@@ -46,6 +57,8 @@ export type EnergySummary = {
   offpeak: boolean;
   tariff: EnergyTariff | null;
   lastRun: { runDate: string; status: 'running' | 'ok' | 'error'; message: string } | null;
+  sharedInstallment: number | null;
+  combined: EnergyCombined | null;
   month: EnergyMonth;
   year: EnergyYear;
   months: EnergyMonth[];
@@ -60,6 +73,7 @@ export type EnergySettings = {
   defaultProfile: number[];
   lastYearProfile: number[] | null;
   lastYearKwh: number | null;
+  sharedInstallment: number | null;
   tariffs: EnergyTariff[];
 };
 
@@ -79,6 +93,9 @@ export class EnergyService {
   }
   saveSettings(settings: Pick<EnergySettings, 'energy' | 'annualKwh' | 'monthlyInstallment' | 'contractStartMonth' | 'profile'>) {
     return this.api.send('PUT', `${this.url}/settings`, settings);
+  }
+  saveSharedInstallment(monthlyInstallment: number | null) {
+    return this.api.send('PUT', `${this.url}/shared`, { monthlyInstallment });
   }
   addTariff(energy: Energy, tariff: Omit<EnergyTariff, 'id'>) {
     return this.api.send('POST', `${this.url}/tariffs`, { energy, ...tariff });

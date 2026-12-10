@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { contractStart, daysIn, lastYearKwh, profileFrom, Reading, Settings, summarize, Tariff, tariffAt } from './energy';
+import { combine, contractStart, daysIn, lastYearKwh, profileFrom, Reading, Settings, summarize, Tariff, tariffAt } from './energy';
 
 const flat: Settings = { annualKwh: 1200, monthlyInstallment: null, contractStartMonth: 9, profile: Array(12).fill(1) };
 const gas: Tariff = { validFrom: '2026-01-01', priceKwh: 0.1788, priceKwhOffpeak: null, subscriptionMonth: 10 };
@@ -107,5 +107,19 @@ describe('conso des 12 derniers mois', () => {
   });
   it("ne propose rien s'il manque plus d'un mois", () => {
     expect(lastYearKwh(days('2026-06-01', 200, 10))).toBeNull();
+  });
+});
+
+describe('mensualité commune gaz + électricité', () => {
+  it('fait une seule régul sur la somme des deux projections', () => {
+    const settings: Settings = { ...flat, contractStartMonth: 11 };
+    const gasYear = summarize({ readings: days('2026-11-01', 30, 4), tariffs: [gas], settings, month: '2026-11', today: '2026-12-10' }).year;
+    const elecTariff: Tariff = { validFrom: '2026-01-01', priceKwh: 0.2142, priceKwhOffpeak: 0.1589, subscriptionMonth: 15.86 };
+    const elecYear = summarize({ readings: days('2026-11-01', 30, 3, 1), tariffs: [elecTariff], settings, month: '2026-11', today: '2026-12-10' }).year;
+    const c = combine(gasYear, elecYear, 105);
+    expect(c.projection).toBeCloseTo(gasYear.projection! + elecYear.projection!, 2);
+    expect(c.regul).toBeCloseTo(c.projection! - 105 * 12, 2);
+    expect(c.paid).toBe(210); // novembre et décembre ont commencé
+    expect(gasYear.regul).toBeNull(); // pas de mensualité propre au gaz
   });
 });

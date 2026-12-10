@@ -49,3 +49,10 @@ CREATE TABLE IF NOT EXISTS energy_settings (
   PRIMARY KEY (group_id, energy),
   FOREIGN KEY (group_id) REFERENCES shared_groups(id) ON DELETE CASCADE
 ) CHARACTER SET utf8mb4;
+
+-- Mensualité unique pour le gaz et l'électricité (contrat bi-énergie). NULL = une mensualité par énergie.
+CREATE TABLE IF NOT EXISTS energy_household (
+  group_id VARCHAR(64) PRIMARY KEY,
+  shared_installment DECIMAL(8,2) NULL,
+  FOREIGN KEY (group_id) REFERENCES shared_groups(id) ON DELETE CASCADE
+) CHARACTER SET utf8mb4;

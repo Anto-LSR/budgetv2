@@ -2,7 +2,7 @@ import { Request, Response, Router } from 'express';
 import { randomUUID } from 'node:crypto';
 import { rows } from './db';
 import {
-  addMonths, contractStart, DEFAULT_PROFILES, Energy, ENERGIES, energyEnabled, lastYearKwh, needsAttention, parseMonth, profileFrom, Reading, Settings,
+  addMonths, combine, contractStart, DEFAULT_PROFILES, Energy, ENERGIES, energyEnabled, lastYearKwh, needsAttention, parseMonth, profileFrom, Reading, Settings,
   summarize, Tariff,
 } from './energy';
 import { requireHousehold } from './household.routes';
@@ -77,8 +77,16 @@ async function loadReadings(groupId: string, energy: Energy, from: string, to: s
   return list.map(r => ({ day: r.day, kwh: Number(r.kwh), kwhOffpeak: r.kwhOffpeak === null ? null : Number(r.kwhOffpeak) }));
 }
 
-async function summaryFor(groupId: string, energy: Energy, month: string) {
+// Mensualité commune au gaz et à l'électricité, ou null si chaque énergie a la sienne.
+async function sharedInstallment(groupId: string): Promise<number | null> {
+  const [row] = await rows('SELECT shared_installment FROM energy_household WHERE group_id = ?', [groupId]);
+  return row?.shared_installment == null ? null : Number(row.shared_installment);
+}
+
+async function summaryFor(groupId: string, energy: Energy, month: string, shared: number | null) {
   const settings = await loadSettings(groupId, energy);
+  // Avec une mensualité commune, la régul se calcule sur les deux énergies ensemble (voir combinedFor).
+  if (shared !== null) settings.monthlyInstallment = null;
   const [y, m] = parseMonth(month);
   const [sy, sm] = contractStart(y, m, settings.contractStartMonth);
   const [ey, em] = addMonths(sy, sm, 12);
@@ -87,21 +95,37 @@ async function summaryFor(groupId: string, energy: Energy, month: string) {
   return { settings, tariffs, summary: summarize({ readings, tariffs, settings, month, today: localDay() }) };
 }
 
+type Loaded = Awaited<ReturnType<typeof summaryFor>>;
+
+function combinedOf(gas: Loaded, elec: Loaded, shared: number | null) {
+  if (shared === null || !gas.settings.saved || !elec.settings.saved) return null;
+  return combine(gas.summary.year, elec.summary.year, shared);
+}
+
 // Pastille de l'éclair dans l'en-tête du Foyer.
 energyRoutes.get('/household/energy/status', async (_req, res) => {
   const groupId = await requireEnergy(res);
-  let attention = false;
-  for (const energy of ENERGIES) {
-    const { settings, summary } = await summaryFor(groupId, energy, localDay().slice(0, 7));
-    if (settings.saved && needsAttention(summary)) attention = true;
-  }
+  const shared = await sharedInstallment(groupId);
+  const month = localDay().slice(0, 7);
+  const gas = await summaryFor(groupId, 'gas', month, shared);
+  const elec = await summaryFor(groupId, 'elec', month, shared);
+  const combined = combinedOf(gas, elec, shared);
+  const attention = [gas, elec].some(e => e.settings.saved && needsAttention(e.summary, combined));
   res.json({ attention });
 });
 
 energyRoutes.get('/household/energy', async (req, res) => {
   const groupId = await requireEnergy(res);
   const energy = energyOf(req.query['energy']);
-  const { settings, tariffs, summary } = await summaryFor(groupId, energy, monthOf(req.query['month']));
+  const month = monthOf(req.query['month']);
+  const shared = await sharedInstallment(groupId);
+  const loaded = await summaryFor(groupId, energy, month, shared);
+  const { settings, tariffs, summary } = loaded;
+  let combined = null;
+  if (shared !== null) {
+    const other = await summaryFor(groupId, energy === 'gas' ? 'elec' : 'gas', month, shared);
+    combined = energy === 'gas' ? combinedOf(loaded, other, shared) : combinedOf(other, loaded, shared);
+  }
   const [lastRun] = await rows(
     `SELECT DATE_FORMAT(run_date, '%Y-%m-%d') AS runDate, started_at AS startedAt, status, message
      FROM energy_fetch_runs WHERE energy = ? ORDER BY run_date DESC LIMIT 1`,
@@ -115,6 +139,8 @@ energyRoutes.get('/household/energy', async (req, res) => {
     offpeak: current?.priceKwhOffpeak != null,
     tariff: current,
     lastRun: lastRun ?? null,
+    sharedInstallment: shared,
+    combined,
     ...summary,
   });
 });
@@ -146,6 +172,7 @@ energyRoutes.get('/household/energy/settings', async (req, res) => {
     defaultProfile: DEFAULT_PROFILES[energy],
     lastYearProfile: profileFrom(previous, sy, sm),
     lastYearKwh: lastYearKwh(recent),
+    sharedInstallment: await sharedInstallment(groupId),
     tariffs: await loadTariffs(groupId, energy),
   });
 });
@@ -169,6 +196,17 @@ energyRoutes.put('/household/energy/settings', async (req, res) => {
     profile: JSON.stringify(parts),
   };
   await rows('INSERT INTO energy_settings SET ? ON DUPLICATE KEY UPDATE ?', [record, record]);
+  res.status(204).end();
+});
+
+// Mensualité commune gaz + électricité (null pour revenir à une mensualité par énergie).
+energyRoutes.put('/household/energy/shared', async (req, res) => {
+  const groupId = await requireEnergy(res);
+  const value = req.body?.monthlyInstallment;
+  const shared = value === null || value === undefined || value === '' ? null : bounded(value, 'monthlyInstallment', 0, 100_000);
+  await rows('INSERT INTO energy_household (group_id, shared_installment) VALUES (?, ?) ON DUPLICATE KEY UPDATE shared_installment = ?', [
+    groupId, shared, shared,
+  ]);
   res.status(204).end();
 });
 
