@@ -70,7 +70,7 @@ function shift(month: string, n: number) {
           @if (d.month.kwh !== null) {
             <div class="flex items-start justify-between gap-3">
               <div>
-                <div class="text-sm text-slate-500">Consommé {{ d.month.daysWithData < d.month.daysInMonth ? 'à ce jour' : 'ce mois' }}</div>
+                <div class="text-sm text-slate-500">Consommé {{ d.month.daysWithData < d.month.daysTracked ? 'à ce jour' : 'ce mois' }}</div>
                 <div class="text-[34px] font-bold leading-tight tracking-tight">{{ kwh(d.month.kwh) }}</div>
                 <div class="text-[17px] font-semibold">{{ eur(d.month.cost) }}</div>
                 @if (d.month.kwhOffpeak !== null) {
@@ -87,14 +87,17 @@ function shift(month: string, n: number) {
           }
           @if (d.configured) {
             <dl class="space-y-1.5 text-sm">
-              @if (d.month.kwh !== null && d.month.daysWithData < d.month.daysInMonth) {
+              @if (d.month.kwh !== null && d.month.daysWithData < d.month.daysTracked) {
                 <div class="flex justify-between gap-3"><dt class="text-slate-500">Estimé à date ({{ d.month.daysWithData }} j)</dt><dd class="text-right font-semibold">{{ kwh(d.month.estKwhToDate) }} · {{ eur(d.month.estCostToDate) }}</dd></div>
               }
-              <div class="flex justify-between gap-3"><dt class="text-slate-500">Estimé sur le mois</dt><dd class="text-right font-semibold">{{ kwh(d.month.estKwh) }} · {{ eur(d.month.estCost) }}</dd></div>
+              <div class="flex justify-between gap-3"><dt class="text-slate-500">Estimé sur le mois{{ d.month.daysTracked < d.month.daysInMonth ? ' (' + d.month.daysTracked + ' j suivis)' : '' }}</dt><dd class="text-right font-semibold">{{ kwh(d.month.estKwh) }} · {{ eur(d.month.estCost) }}</dd></div>
               @if (d.tariff; as t) {
                 <div class="flex justify-between gap-3"><dt class="text-slate-500">Tarif</dt><dd class="text-right font-semibold">{{ price(t.priceKwh) }}{{ t.priceKwhOffpeak !== null ? ' / HC ' + price(t.priceKwhOffpeak) : '' }} + {{ eur(t.subscriptionMonth) }}/mois</dd></div>
               }
             </dl>
+            @if (d.month.gapPct !== null) {
+              <p class="rounded-2xl px-3.5 py-2.5 text-sm font-medium leading-snug" [class]="badge(d.month.gapPct)">{{ gapSentence(d.month.gapPct) }}</p>
+            }
           }
         </section>
 
@@ -152,7 +155,7 @@ function shift(month: string, n: number) {
                   <button class="flex h-full flex-1 items-end justify-center gap-0.5" (click)="month.set(m.month)" [attr.aria-label]="monthName(m.month)">
                     <span class="w-[38%] max-w-2.5 rounded-t bg-indigo-200" [style.height.%]="bar(d, m.estKwh)"></span>
                     @if (m.kwh !== null) {
-                      <span class="w-[38%] max-w-2.5 rounded-t" [class]="m.daysWithData < m.daysInMonth ? 'bg-indigo-300' : 'bg-indigo-600'"
+                      <span class="w-[38%] max-w-2.5 rounded-t" [class]="m.daysWithData < m.daysTracked ? 'bg-indigo-300' : 'bg-indigo-600'"
                             [style.height.%]="bar(d, m.kwh)"></span>
                     }
                   </button>
@@ -179,7 +182,7 @@ function shift(month: string, n: number) {
                   @for (m of rows; track m.month) {
                     <button class="row" (click)="month.set(m.month)">
                       <span class="min-w-0 flex-1">
-                        <span class="block font-semibold">{{ monthName(m.month) }}{{ m.daysWithData < m.daysInMonth ? ' (' + m.daysWithData + ' j)' : '' }}</span>
+                        <span class="block font-semibold">{{ monthName(m.month) }}{{ m.daysWithData < m.daysTracked ? ' (' + m.daysWithData + ' j)' : '' }}</span>
                         <span class="block truncate text-sm text-slate-500">{{ kwh(m.kwh) }} · estimé {{ kwh(m.estKwhToDate) }}</span>
                       </span>
                       <span class="text-right">
@@ -242,7 +245,7 @@ export class EnergyComponent {
 
   monthNote(m: EnergyMonth) {
     if (m.kwh === null) return 'Aucun relevé';
-    if (m.daysWithData < m.daysInMonth) return `${m.daysWithData} jour(s) relevé(s) sur ${m.daysInMonth}`;
+    if (m.daysWithData < m.daysTracked) return `${m.daysWithData} jour(s) relevé(s) sur ${m.daysTracked}`;
     return 'Mois complet';
   }
 
@@ -257,6 +260,17 @@ export class EnergyComponent {
 
   chartLabel(d: EnergySummary) {
     return d.months.map(m => `${this.monthName(m.month)} : estimé ${formatKwh(m.estKwh)}${m.kwh !== null ? `, réel ${formatKwh(m.kwh)}` : ''}`).join(' ; ');
+  }
+
+  // L'écart dit en clair : « +118 % » = 118 % de plus que prévu, soit 2,2 fois l'estimation.
+  gapSentence(gap: number) {
+    if (Math.abs(gap) < 0.5) return 'Pile dans l’estimation à date.';
+    const share = Math.round(Math.abs(gap)).toLocaleString('fr-FR');
+    if (gap < 0) return `${share} % de moins que l’estimation à date.`;
+    const times = (1 + gap / 100).toLocaleString('fr-FR', { maximumFractionDigits: 1 });
+    return gap >= 100
+      ? `${share} % de plus que l’estimation à date : ${times} fois ce qui était prévu.`
+      : `${share} % de plus que l’estimation à date.`;
   }
 
   badge(gap: number) {

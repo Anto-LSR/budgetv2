@@ -10,7 +10,14 @@ export const energyEnabled = (groupId: string | undefined) =>
 
 export type Reading = { day: string; kwh: number; kwhOffpeak: number | null };
 export type Tariff = { validFrom: string; priceKwh: number; priceKwhOffpeak: number | null; subscriptionMonth: number };
-export type Settings = { annualKwh: number; monthlyInstallment: number | null; contractStartMonth: number; profile: number[] };
+export type Settings = {
+  annualKwh: number;
+  monthlyInstallment: number | null;
+  contractStartMonth: number;
+  profile: number[];
+  // Premier jour suivi (emménagement) : les jours d'avant ne comptent ni dans le réel ni dans l'estimation.
+  trackingStart?: string | null;
+};
 
 // Parts mensuelles de la conso annuelle, de janvier à décembre (total 100).
 export const DEFAULT_PROFILES: Record<Energy, number[]> = {
@@ -21,6 +28,7 @@ export const DEFAULT_PROFILES: Record<Energy, number[]> = {
 export type MonthStats = {
   month: string;
   daysInMonth: number;
+  daysTracked: number;
   daysWithData: number;
   lastDay: string | null;
   kwh: number | null;
@@ -92,11 +100,13 @@ function monthStats(ctx: Context, year: number, month: number) {
   const dim = daysIn(year, month);
   const estDayKwh = monthEstimateKwh(ctx.settings, month) / dim;
   const priced = ctx.tariffs.length > 0;
-  let kwh = 0, off = 0, hasOff = false, days = 0, lastDay: string | null = null;
+  let kwh = 0, off = 0, hasOff = false, days = 0, tracked = 0, lastDay: string | null = null;
   let energy = 0, sub = 0, estEnergyToDate = 0, estEnergyAll = 0, subAll = 0;
 
   for (let d = 1; d <= dim; d++) {
     const day = dayKey(year, month, d);
+    if (ctx.settings.trackingStart && day < ctx.settings.trackingStart) continue;
+    tracked++;
     const t = tariffAt(ctx.tariffs, day);
     const daySub = t ? t.subscriptionMonth / dim : 0;
     const estEnergy = t ? energyCost(estDayKwh, estDayKwh * ctx.offShare, t) : 0;
@@ -121,12 +131,13 @@ function monthStats(ctx: Context, year: number, month: number) {
     stats: {
       month: monthKey(year, month),
       daysInMonth: dim,
+      daysTracked: tracked,
       daysWithData: days,
       lastDay,
       kwh: days ? round(kwh, 1) : null,
       kwhOffpeak: hasOff ? round(off, 1) : null,
       cost: days && priced ? round(energy + sub) : null,
-      estKwh: round(estDayKwh * dim, 1),
+      estKwh: round(estDayKwh * tracked, 1),
       estCost: priced ? round(estEnergyAll + subAll) : null,
       estKwhToDate: round(estKwhToDate, 1),
       estCostToDate: priced ? round(estEnergyToDate + sub) : null,

@@ -15,7 +15,7 @@ import { ToastService } from '../../ui/toast.service';
 
 type Form = {
   annualKwh: number | null; monthlyInstallment: number | null; contractStartMonth: number; profile: number[];
-  shared: boolean; sharedInstallment: number | null;
+  shared: boolean; sharedInstallment: number | null; trackingStart: string;
 };
 type TariffForm = { validFrom: string; priceKwh: number | null; priceKwhOffpeak: number | null; subscriptionMonth: number | null };
 
@@ -67,6 +67,10 @@ type TariffForm = { validFrom: string; priceKwh: number | null; priceKwhOffpeak:
                 </select>
               </label>
             </div>
+            <label class="block"><span class="label">Suivi à partir du (gaz et électricité)</span>
+              <input class="field" type="date" [(ngModel)]="form.trackingStart">
+            </label>
+            <p class="text-sm leading-snug text-slate-500">Par exemple le jour de l’emménagement : les jours d’avant ne comptent ni dans le réel ni dans l’estimation. Laissez vide pour tout compter.</p>
           </div>
         </section>
 
@@ -199,6 +203,7 @@ export class EnergySettingsComponent {
           profile: [...s.profile],
           shared: s.sharedInstallment !== null,
           sharedInstallment: s.sharedInstallment,
+          trackingStart: s.trackingStart ?? '',
         };
       }
     });
@@ -261,6 +266,7 @@ export class EnergySettingsComponent {
         profile: f.profile.map(v => Number(v) || 0),
       });
       await this.service.saveSharedInstallment(f.shared ? amount(f.sharedInstallment) : null);
+      await this.service.saveTrackingStart(f.trackingStart || null);
     }, 'Réglages enregistrés');
     if (!ok) this.reload = false;
     this.saving = false;

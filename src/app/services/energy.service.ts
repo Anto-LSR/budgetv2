@@ -7,6 +7,7 @@ export type Energy = 'gas' | 'elec';
 export type EnergyMonth = {
   month: string;
   daysInMonth: number;
+  daysTracked: number;
   daysWithData: number;
   lastDay: string | null;
   kwh: number | null;
@@ -58,6 +59,7 @@ export type EnergySummary = {
   tariff: EnergyTariff | null;
   lastRun: { runDate: string; status: 'running' | 'ok' | 'error'; message: string } | null;
   sharedInstallment: number | null;
+  trackingStart: string | null;
   combined: EnergyCombined | null;
   month: EnergyMonth;
   year: EnergyYear;
@@ -74,6 +76,7 @@ export type EnergySettings = {
   lastYearProfile: number[] | null;
   lastYearKwh: number | null;
   sharedInstallment: number | null;
+  trackingStart: string | null;
   tariffs: EnergyTariff[];
 };
 
@@ -96,6 +99,9 @@ export class EnergyService {
   }
   saveSharedInstallment(monthlyInstallment: number | null) {
     return this.api.send('PUT', `${this.url}/shared`, { monthlyInstallment });
+  }
+  saveTrackingStart(trackingStart: string | null) {
+    return this.api.send('PUT', `${this.url}/start`, { trackingStart });
   }
   addTariff(energy: Energy, tariff: Omit<EnergyTariff, 'id'>) {
     return this.api.send('POST', `${this.url}/tariffs`, { energy, ...tariff });

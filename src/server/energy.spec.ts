@@ -123,3 +123,27 @@ describe('mensualité commune gaz + électricité', () => {
     expect(gasYear.regul).toBeNull(); // pas de mensualité propre au gaz
   });
 });
+
+describe('début du suivi (emménagement)', () => {
+  const nov: Settings = { ...flat, contractStartMonth: 11, trackingStart: '2026-11-06' };
+  const readings = [...days('2026-11-01', 5, 1), ...days('2026-11-06', 25, 20)];
+
+  it('ignore les jours avant, dans le réel comme dans l’estimation', () => {
+    const s = summarize({ readings, tariffs: [gas], settings: nov, month: '2026-11', today: '2026-12-10' });
+    expect(s.month.daysTracked).toBe(25);
+    expect(s.month.daysWithData).toBe(25);
+    expect(s.month.kwh).toBe(500);
+    expect(s.month.estKwh).toBeCloseTo((100 / 30) * 25, 1);
+    expect(s.month.estKwhToDate).toBeCloseTo((100 / 30) * 25, 1);
+    // 25 jours d'abonnement sur 30
+    expect(s.month.cost).toBeCloseTo(500 * 0.1788 + (25 * 10) / 30, 2);
+  });
+
+  it('ne projette rien sur les jours d’avant', () => {
+    const all = summarize({ readings: days('2026-11-06', 25, 100 / 30), tariffs: [gas], settings: { ...nov, monthlyInstallment: 0 }, month: '2026-11', today: '2026-12-01' });
+    // Pile dans l'estimation : la projection vaut l'estimation de l'année moins les 5 jours d'avant.
+    expect(all.year.gapPct).toBeCloseTo(0, 1);
+    expect(all.year.projection).toBeCloseTo(all.year.estCostYear!, 1);
+    expect(all.year.estCostYear).toBeCloseTo((1200 - (100 / 30) * 5) * 0.1788 + 120 - (5 * 10) / 30, 1);
+  });
+});
